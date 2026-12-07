@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Design System — Minhas Receitas (Papel, Terracota & Azul Ardósia — sem verde) */
+  --bg-canvas: light-dark(#FAF7F2, #171412);
+  --bg-surface: light-dark(#FFFFFF, #221E1B);
+  --bg-subtle: light-dark(#F2ECE1, #2D2723);
+  --border-subtle: light-dark(#E6DDD0, #3A322C);
+
+  --text-primary: light-dark(#1F1B18, #F5EFE6);
+  --text-secondary: light-dark(#635B52, #AFA59A);
+
+  --accent-primary: light-dark(#C4552D, #E06D44);
+  --accent-primary-hover: light-dark(#A94420, #C95B34);
+  --accent-secondary: light-dark(#3B5F7D, #6FA0C7);
+  --accent-timer: light-dark(#D9822B, #F0A04B);
+  --status-danger: light-dark(#B83B3B, #E05A5A);
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-border-subtle: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+  --color-terracotta: var(--accent-primary);
+  --color-terracotta-hover: var(--accent-primary-hover);
+  --color-slate-blue: var(--accent-secondary);
+  --color-amber-timer: var(--accent-timer);
+  --color-danger: var(--status-danger);
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> backdrop styling */
+dialog::backdrop {
+  background-color: rgba(23, 20, 18, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
