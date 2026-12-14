@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Sparkles, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
 
 type AuthMode = "password" | "signup" | "magic";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get("next") ?? "/";
+  const safeNext = rawNext.startsWith("/") ? rawNext : "/";
   const [mode, setMode] = useState<AuthMode>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,7 +27,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
       },
     });
     if (error) {
@@ -43,7 +46,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         },
       });
       setLoading(false);
@@ -64,7 +67,7 @@ export default function LoginPage() {
         password,
         options: {
           data: { full_name: name.trim() || email.split("@")[0] },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         },
       });
       setLoading(false);
@@ -84,7 +87,7 @@ export default function LoginPage() {
     if (error) {
       setFeedback({ type: "error", text: "E-mail ou senha inválidos." });
     } else {
-      router.push("/");
+      router.push(safeNext);
       router.refresh();
     }
   }
@@ -252,5 +255,13 @@ export default function LoginPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="min-h-dvh bg-canvas" />}>
+      <LoginContent />
+    </Suspense>
   );
 }

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:parser": "node --experimental-strip-types --test src/lib/parser/recipe-parser.test.ts",
     "test:measures": "node --experimental-strip-types --test src/lib/kitchen/measures.test.ts",
-    "test": "node --experimental-strip-types --test src/lib/parser/recipe-parser.test.ts src/lib/kitchen/measures.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/parser/recipe-parser.test.ts src/lib/kitchen/measures.test.ts src/lib/share/format-whatsapp.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

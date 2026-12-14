@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/r", "/convite"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/r", "/convite", "/api/r"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(

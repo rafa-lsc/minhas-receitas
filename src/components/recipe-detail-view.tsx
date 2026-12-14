@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Scale,
   Play,
+  Share2,
 } from "lucide-react";
 import type { Recipe, RecipeIngredient } from "@/types/database";
 import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
@@ -26,6 +27,7 @@ import {
   MeasureConverterDialog,
   type ConverterPreset,
 } from "@/components/measure-converter-dialog";
+import { ShareRecipeDialog } from "@/components/share-recipe-dialog";
 import {
   scaleQuantity,
   formatScaledQuantity,
@@ -38,6 +40,8 @@ interface RecipeDetailViewProps {
   recipe: Recipe;
   canEdit: boolean;
   isOwner: boolean;
+  publicToken?: string | null;
+  backHref?: string | null;
 }
 
 const COMPACT_UNITS = new Set(["g", "kg", "ml", "l"]);
@@ -114,6 +118,8 @@ export function RecipeDetailView({
   recipe,
   canEdit,
   isOwner,
+  publicToken = null,
+  backHref = "/",
 }: RecipeDetailViewProps) {
   const router = useRouter();
   const { startTimer } = useTimers();
@@ -128,6 +134,7 @@ export function RecipeDetailView({
   const [converterPreset, setConverterPreset] = useState<ConverterPreset | null>(
     null
   );
+  const [shareOpen, setShareOpen] = useState(false);
   const [quickTimerOpen, setQuickTimerOpen] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("10");
   const [justStartedStep, setJustStartedStep] = useState<number | null>(null);
@@ -241,7 +248,7 @@ export function RecipeDetailView({
     }
   }
 
-  const showActionsMenu = canEdit || isOwner;
+  const showActionsMenu = true;
 
   return (
     <article className="md:max-w-4xl md:mx-auto md:px-6 md:pt-6">
@@ -249,13 +256,17 @@ export function RecipeDetailView({
       <header className="bg-hero-gradient px-5 pt-5 pb-0 md:rounded-t-[24px] relative">
         {/* Linha superior: ‹ Voltar à esquerda, Categoria + botão discreto ⋮ à direita */}
         <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/"
-            className="bg-white hover:bg-white/90 text-[#093D59] rounded-full px-3 py-1.5 text-[13px] leading-[18px] font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4 -ml-1" strokeWidth={2.25} />
-            <span>Voltar</span>
-          </Link>
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="bg-white hover:bg-white/90 text-[#093D59] rounded-full px-3 py-1.5 text-[13px] leading-[18px] font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4 -ml-1" strokeWidth={2.25} />
+              <span>Voltar</span>
+            </Link>
+          ) : (
+            <span />
+          )}
 
           <div className="flex items-center gap-2">
             {primaryCategory && (
@@ -283,6 +294,22 @@ export function RecipeDetailView({
                     role="menu"
                     className="absolute right-0 mt-2 w-52 rounded-2xl bg-surface border border-border-subtle shadow-lg py-1.5 z-30"
                   >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setShareOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-tint flex items-center gap-2.5 transition-colors cursor-pointer text-left"
+                    >
+                      <Share2
+                        className="w-4 h-4 text-brand"
+                        strokeWidth={1.75}
+                      />
+                      Compartilhar
+                    </button>
+
                     {canEdit &&
                       (isOnline ? (
                         <Link
@@ -407,6 +434,15 @@ export function RecipeDetailView({
               {recipe.description?.trim() && (
                 <p className="text-[14px] leading-[21px] italic text-ink whitespace-pre-line">
                   {recipe.description}
+                </p>
+              )}
+
+              {recipe.original_author_name && (
+                <p className="text-xs text-ink-muted pt-0.5">
+                  Receita salva de{" "}
+                  <strong className="text-ink font-semibold">
+                    {recipe.original_author_name}
+                  </strong>
                 </p>
               )}
             </div>
@@ -803,6 +839,16 @@ export function RecipeDetailView({
         open={converterOpen}
         onClose={() => setConverterOpen(false)}
         preset={converterPreset}
+      />
+
+      <ShareRecipeDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        recipe={recipe}
+        desiredServings={desiredServings}
+        isOwner={isOwner}
+        isOnline={isOnline}
+        publicToken={publicToken}
       />
     </article>
   );
