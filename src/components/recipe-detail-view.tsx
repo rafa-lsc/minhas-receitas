@@ -563,9 +563,23 @@ export function RecipeDetailView({
           >
             {/* Ingredientes */}
             <section className="space-y-4 md:col-span-5">
-              <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
-                Ingredientes
-              </h2>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
+                  Ingredientes
+                </h2>
+
+                {checkedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedIds(new Set())}
+                    aria-label={`Limpar seleção de ${checkedIds.size} ${checkedIds.size === 1 ? "ingrediente" : "ingredientes"}`}
+                    className="h-8 px-2.5 mb-1 rounded-lg bg-tint hover:bg-tint/80 text-brand text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer tabular-nums"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                    Limpar seleção ({checkedIds.size})
+                  </button>
+                )}
+              </div>
 
               {/* Barra compacta de cozinha: ajuste dinâmico de porções + conversor */}
               <div className="bg-tint rounded-[12px] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
