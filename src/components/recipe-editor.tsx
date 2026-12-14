@@ -19,6 +19,7 @@ import type { RecipeFormInput, RecipeIngredient, RecipeStep } from "@/types/data
 import { parseFreeTextRecipe } from "@/lib/parser/recipe-parser";
 import { compressImageToWebP } from "@/lib/image/compress-webp";
 import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
+import { useNetworkStatus } from "@/components/network-status-provider";
 
 interface RecipeEditorProps {
   mode: "create" | "edit";
@@ -63,6 +64,7 @@ export function RecipeEditor({
   initialData,
 }: RecipeEditorProps) {
   const router = useRouter();
+  const { isOnline } = useNetworkStatus();
   const [tab, setTab] = useState<"manual" | "paste">(initialMode);
   const [pasteText, setPasteText] = useState("");
   const [form, setForm] = useState<RecipeFormInput>(initialData ?? DEFAULT_FORM);
@@ -680,10 +682,16 @@ export function RecipeEditor({
             </p>
           )}
 
+          {!isOnline && (
+            <p className="text-xs rounded-xl px-4 py-3 bg-tint text-ink font-medium">
+              Você está sem conexão. Conecte-se à internet para salvar alterações.
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={saving || uploadingCover}
-            className="w-full min-h-12 px-5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
+            disabled={saving || uploadingCover || !isOnline}
+            className="w-full min-h-12 px-5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-xs"
           >
             <Save className="w-4 h-4" />
             {saving ? "Salvando..." : "Salvar receita"}

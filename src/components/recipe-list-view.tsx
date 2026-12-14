@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -16,6 +16,11 @@ import {
 import type { Recipe } from "@/types/database";
 import { getCoverPublicUrl } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
+import { useNetworkStatus } from "@/components/network-status-provider";
+import {
+  getCachedRecipes,
+  saveRecipesToCache,
+} from "@/lib/offline/recipe-cache";
 
 interface RecipeListViewProps {
   recipes: Recipe[];
@@ -33,13 +38,27 @@ function formatYieldShort(servings: number, yieldUnit?: string | null): string {
 }
 
 export function RecipeListView({ recipes }: RecipeListViewProps) {
+  const { isOnline } = useNetworkStatus();
+  const [cachedFallback, setCachedFallback] = useState<Recipe[]>([]);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (recipes.length > 0) {
+      void saveRecipesToCache(recipes);
+    } else if (!isOnline) {
+      void getCachedRecipes().then((rows) => {
+        if (rows.length > 0) setCachedFallback(rows);
+      });
+    }
+  }, [recipes, isOnline]);
+
+  const effectiveRecipes = recipes.length > 0 ? recipes : cachedFallback;
+
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of recipes) {
+    for (const r of effectiveRecipes) {
       for (const tag of r.tags ?? []) {
         counts.set(tag, (counts.get(tag) ?? 0) + 1);
       }
@@ -47,11 +66,11 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([tag]) => tag);
-  }, [recipes]);
+  }, [effectiveRecipes]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return recipes.filter((r) => {
+    return effectiveRecipes.filter((r) => {
       if (selectedTag && !(r.tags ?? []).includes(selectedTag)) return false;
       if (!q) return true;
       const inTitle = r.title.toLowerCase().includes(q);
@@ -61,7 +80,7 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
       );
       return inTitle || inTags || inIngredients;
     });
-  }, [recipes, query, selectedTag]);
+  }, [effectiveRecipes, query, selectedTag]);
 
   return (
     <div className="md:max-w-5xl md:mx-auto md:px-6 md:pt-6 space-y-5">
@@ -69,14 +88,14 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
       <header className="bg-hero-gradient px-5 pt-5 pb-5 md:rounded-[24px] space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <BrandLogo className="w-10 h-10 shadow-xs md:hidden" />
+            <BrandLogo className="w-11 h-11 md:hidden" />
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white truncate">
                 Minhas Receitas
               </h1>
               <p className="text-xs sm:text-sm text-white/85 tabular-nums">
-                {recipes.length}{" "}
-                {recipes.length === 1 ? "receita salva" : "receitas salvas"}
+                {effectiveRecipes.length}{" "}
+                {effectiveRecipes.length === 1 ? "receita salva" : "receitas salvas"}
               </p>
             </div>
           </div>
@@ -171,9 +190,9 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
         )}
 
         {/* Empty State */}
-        {recipes.length === 0 ? (
+        {effectiveRecipes.length === 0 ? (
           <section className="bg-surface border border-border-subtle rounded-3xl p-8 text-center space-y-5 mt-2">
-            <BrandLogo className="w-16 h-16 mx-auto shadow-2xs" />
+            <BrandLogo className="w-16 h-16 mx-auto" />
             <div className="space-y-1.5 max-w-sm mx-auto">
               <h2 className="text-xl font-bold tracking-tight text-ink">
                 Seu caderno ainda está em branco

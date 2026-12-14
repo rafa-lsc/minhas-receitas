@@ -5,7 +5,7 @@ interface BrandLogoProps {
 
 export function BrandLogo({
   className = "w-10 h-10",
-  withContainer = true,
+  withContainer = false,
 }: BrandLogoProps) {
   return (
     <div

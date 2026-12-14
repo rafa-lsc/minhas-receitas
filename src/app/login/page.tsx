@@ -93,7 +93,7 @@ export default function LoginPage() {
     <main className="min-h-dvh flex flex-col items-center justify-center px-5 py-10 bg-canvas">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2.5">
-          <BrandLogo className="mx-auto w-16 h-16 shadow-sm" />
+          <BrandLogo className="mx-auto w-16 h-16" />
           <h1 className="text-3xl font-bold tracking-tight text-ink">
             Minhas Receitas
           </h1>

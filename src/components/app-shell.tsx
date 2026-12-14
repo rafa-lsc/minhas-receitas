@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { ModalDialog } from "@/components/modal-dialog";
 import { BrandLogo } from "@/components/brand-logo";
+import { TimerProvider } from "@/components/timer-provider";
+import {
+  NetworkStatusProvider,
+  useNetworkStatus,
+} from "@/components/network-status-provider";
 
 const NAV_ITEMS = [
   {
@@ -35,9 +40,10 @@ const NAV_ITEMS = [
   },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { isOnline } = useNetworkStatus();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
 
   const hideMobileFab = pathname.startsWith("/receitas/");
@@ -48,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border-subtle md:bg-surface md:sticky md:top-0 md:h-dvh p-5 justify-between">
         <div className="space-y-8">
           <Link href="/" className="flex items-center gap-3 group">
-            <BrandLogo className="w-10 h-10 shadow-2xs transition-transform group-hover:scale-105" />
+            <BrandLogo className="w-10 h-10 transition-transform group-hover:scale-105" />
             <span className="font-bold text-lg tracking-tight text-ink">
               Minhas Receitas
             </span>
@@ -82,7 +88,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setCreateSheetOpen(true)}
-          className="w-full min-h-11 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+          disabled={!isOnline}
+          title={
+            isOnline
+              ? "Adicionar nova receita"
+              : "Criação indisponível no modo offline"
+          }
+          className="w-full min-h-11 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs disabled:opacity-45 disabled:cursor-not-allowed"
         >
           <Plus className="w-5 h-5" strokeWidth={2.25} />
           Nova receita
@@ -92,8 +104,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 min-w-0 pb-28 md:pb-10">{children}</div>
 
-      {/* Mobile Floating Action Button (+) — visível apenas nas telas de listagem */}
-      {!hideMobileFab && (
+      {/* Mobile Floating Action Button (+) — visível apenas online e nas telas de listagem */}
+      {!hideMobileFab && isOnline && (
         <button
           type="button"
           onClick={() => setCreateSheetOpen(true)}
@@ -191,5 +203,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </ModalDialog>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <NetworkStatusProvider>
+      <TimerProvider>
+        <AppShellInner>{children}</AppShellInner>
+      </TimerProvider>
+    </NetworkStatusProvider>
   );
 }

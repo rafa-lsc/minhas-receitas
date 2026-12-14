@@ -11,11 +11,28 @@ import {
   Check,
   Timer,
   Star,
+  Minus,
+  Plus,
+  RotateCcw,
+  Scale,
+  Play,
 } from "lucide-react";
 import type { Recipe, RecipeIngredient } from "@/types/database";
-import { formatQuantity } from "@/lib/parser/recipe-parser";
 import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
+import { useTimers } from "@/components/timer-provider";
+import { useNetworkStatus } from "@/components/network-status-provider";
+import {
+  MeasureConverterDialog,
+  type ConverterPreset,
+} from "@/components/measure-converter-dialog";
+import {
+  scaleQuantity,
+  formatScaledQuantity,
+  getQuickEquivalence,
+  normalizeUnitKey,
+} from "@/lib/kitchen/measures";
+import { saveRecipeDetailToCache } from "@/lib/offline/recipe-cache";
 
 interface RecipeDetailViewProps {
   recipe: Recipe;
@@ -38,6 +55,15 @@ function formatYieldLabel(servings: number, yieldUnit?: string | null): string {
   return `${servings} ${unit}`;
 }
 
+function formatMultiplier(base: number, desired: number): string {
+  const ratio = desired / base;
+  if (Math.abs(ratio - 0.5) < 0.02) return "½x";
+  if (Math.abs(ratio - 0.25) < 0.02) return "¼x";
+  if (Math.abs(ratio - 1.5) < 0.02) return "1,5x";
+  if (Number.isInteger(ratio)) return `${ratio}x`;
+  return `${Number(ratio.toFixed(1)).toString().replace(".", ",")}x`;
+}
+
 function toSafeExternalHref(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -54,8 +80,11 @@ function toSafeExternalHref(raw: string): string | null {
   }
 }
 
-function formatIngredientText(ing: RecipeIngredient): string {
-  const qtyLabel = formatQuantity(ing.quantity);
+function formatIngredientText(
+  ing: RecipeIngredient,
+  scaledQty: number | null
+): string {
+  const qtyLabel = formatScaledQuantity(scaledQty, ing.unit);
   const unit = ing.unit.trim();
   const name = ing.name.trim();
 
@@ -87,16 +116,45 @@ export function RecipeDetailView({
   isOwner,
 }: RecipeDetailViewProps) {
   const router = useRouter();
+  const { startTimer } = useTimers();
+  const { isOnline } = useNetworkStatus();
+
   const [activeTab, setActiveTab] = useState<"info" | "recipe">("info");
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
+  const [desiredServings, setDesiredServings] = useState<number>(
+    Math.max(1, recipe.servings || 1)
+  );
+  const [converterOpen, setConverterOpen] = useState(false);
+  const [converterPreset, setConverterPreset] = useState<ConverterPreset | null>(
+    null
+  );
+  const [quickTimerOpen, setQuickTimerOpen] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState("10");
+  const [justStartedStep, setJustStartedStep] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const baseServings = Math.max(1, recipe.servings || 1);
+  const isScaled = desiredServings !== baseServings;
+
+  // Salva receita completa automaticamente no IndexedDB para leitura offline
+  useEffect(() => {
+    void saveRecipeDetailToCache(recipe);
+  }, [recipe]);
+
+  // Reset servings if navigating to a different recipe
+  useEffect(() => {
+    setDesiredServings(Math.max(1, recipe.servings || 1));
+    setCheckedIds(new Set());
+  }, [recipe.id, recipe.servings]);
+
   const coverUrl = getCoverPublicUrl(recipe.cover_image_path);
   const primaryCategory = recipe.tags?.[0] ?? null;
   const secondaryTags = (recipe.tags ?? []).slice(1);
-  const references = (recipe.reference_urls ?? []).filter((u) => u.trim().length > 0);
+  const references = (recipe.reference_urls ?? []).filter(
+    (u) => u.trim().length > 0
+  );
   const difficulty =
     typeof recipe.difficulty === "number" &&
     recipe.difficulty >= 1 &&
@@ -111,7 +169,6 @@ export function RecipeDetailView({
     (a, b) => a.step_number - b.step_number
   );
 
-  // Close actions dropdown on outside click or Escape
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -144,12 +201,37 @@ export function RecipeDetailView({
     });
   }
 
+  function openConverter(preset: ConverterPreset | null = null) {
+    setConverterPreset(preset);
+    setConverterOpen(true);
+  }
+
+  function handleStartStepTimer(stepNumber: number, seconds: number) {
+    startTimer(`${recipe.title} · Passo ${stepNumber}`, seconds);
+    setJustStartedStep(stepNumber);
+    window.setTimeout(() => {
+      setJustStartedStep((curr) => (curr === stepNumber ? null : curr));
+    }, 1500);
+  }
+
+  function handleStartCustomTimer(e: React.FormEvent) {
+    e.preventDefault();
+    const mins = Number(customMinutes.replace(",", "."));
+    if (!Number.isFinite(mins) || mins <= 0) return;
+    startTimer(`${recipe.title} (${customMinutes} min)`, Math.round(mins * 60));
+    setQuickTimerOpen(false);
+  }
+
   async function handleDelete() {
+    if (!isOnline) return;
     setMenuOpen(false);
     if (!confirm("Deseja realmente excluir esta receita?")) return;
     setDeleting(true);
     const supabase = createClient();
-    const { error } = await supabase.from("recipes").delete().eq("id", recipe.id);
+    const { error } = await supabase
+      .from("recipes")
+      .delete()
+      .eq("id", recipe.id);
     if (!error) {
       router.push("/");
       router.refresh();
@@ -199,29 +281,47 @@ export function RecipeDetailView({
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-surface border border-border-subtle shadow-lg py-1.5 z-30"
+                    className="absolute right-0 mt-2 w-52 rounded-2xl bg-surface border border-border-subtle shadow-lg py-1.5 z-30"
                   >
-                    {canEdit && (
-                      <Link
-                        href={`/receitas/${recipe.id}/editar`}
-                        role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="w-full px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-tint flex items-center gap-2.5 transition-colors"
-                      >
-                        <Pencil className="w-4 h-4 text-brand" strokeWidth={1.75} />
-                        Editar receita
-                      </Link>
-                    )}
+                    {canEdit &&
+                      (isOnline ? (
+                        <Link
+                          href={`/receitas/${recipe.id}/editar`}
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                          className="w-full px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-tint flex items-center gap-2.5 transition-colors"
+                        >
+                          <Pencil
+                            className="w-4 h-4 text-brand"
+                            strokeWidth={1.75}
+                          />
+                          Editar receita
+                        </Link>
+                      ) : (
+                        <span
+                          role="menuitem"
+                          aria-disabled="true"
+                          className="w-full px-3.5 py-2.5 text-sm font-medium text-ink-muted/60 flex items-center gap-2.5 cursor-not-allowed"
+                        >
+                          <Pencil className="w-4 h-4" strokeWidth={1.75} />
+                          Editar (offline)
+                        </span>
+                      ))}
+
                     {isOwner && (
                       <button
                         type="button"
                         role="menuitem"
                         onClick={handleDelete}
-                        disabled={deleting}
-                        className="w-full px-3.5 py-2.5 text-sm font-medium text-danger hover:bg-danger/10 flex items-center gap-2.5 transition-colors cursor-pointer text-left"
+                        disabled={deleting || !isOnline}
+                        className="w-full px-3.5 py-2.5 text-sm font-medium text-danger hover:bg-danger/10 flex items-center gap-2.5 transition-colors cursor-pointer text-left disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                        {deleting ? "Excluindo..." : "Excluir receita"}
+                        {deleting
+                          ? "Excluindo..."
+                          : isOnline
+                            ? "Excluir receita"
+                            : "Excluir (offline)"}
                       </button>
                     )}
                   </div>
@@ -358,10 +458,10 @@ export function RecipeDetailView({
               {/* Rendimento */}
               <div className="flex flex-col items-center justify-center gap-0.5 text-center">
                 <span className="text-[17px] leading-[22px] font-bold text-brand tabular-nums">
-                  {formatYieldLabel(recipe.servings, recipe.yield_unit)}
+                  {formatYieldLabel(desiredServings, recipe.yield_unit)}
                 </span>
                 <span className="text-[11px] leading-[15px] font-medium text-ink">
-                  Rendimento
+                  {isScaled ? "Rendimento (ajust.)" : "Rendimento"}
                 </span>
               </div>
             </div>
@@ -376,7 +476,10 @@ export function RecipeDetailView({
                   {references.map((url, index) => {
                     const safeHref = toSafeExternalHref(url);
                     return (
-                      <li key={`${url}-${index}`} className="text-[13px] leading-[18px]">
+                      <li
+                        key={`${url}-${index}`}
+                        className="text-[13px] leading-[18px]"
+                      >
                         {safeHref ? (
                           <a
                             href={safeHref}
@@ -423,6 +526,67 @@ export function RecipeDetailView({
                 Ingredientes
               </h2>
 
+              {/* Barra compacta de cozinha: ajuste dinâmico de porções + conversor */}
+              <div className="bg-tint rounded-[12px] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDesiredServings((s) => Math.max(1, s - 1))
+                    }
+                    disabled={desiredServings <= 1}
+                    aria-label="Diminuir rendimento"
+                    className="w-8 h-8 rounded-lg bg-surface border border-border-subtle text-brand hover:bg-brand hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Minus className="w-4 h-4" strokeWidth={2.25} />
+                  </button>
+
+                  <div className="text-center min-w-[74px]">
+                    <p className="text-sm font-bold text-ink tabular-nums leading-tight">
+                      {formatYieldLabel(desiredServings, recipe.yield_unit)}
+                    </p>
+                    {isScaled && (
+                      <p className="text-[10px] font-semibold text-brand leading-tight">
+                        {formatMultiplier(baseServings, desiredServings)} da
+                        receita
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDesiredServings((s) => Math.min(100, s + 1))
+                    }
+                    aria-label="Aumentar rendimento"
+                    className="w-8 h-8 rounded-lg bg-surface border border-border-subtle text-brand hover:bg-brand hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2.25} />
+                  </button>
+
+                  {isScaled && (
+                    <button
+                      type="button"
+                      onClick={() => setDesiredServings(baseServings)}
+                      aria-label="Voltar ao rendimento original"
+                      title="Voltar ao rendimento original"
+                      className="w-8 h-8 rounded-lg hover:bg-surface/80 text-ink-muted hover:text-brand flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openConverter(null)}
+                  className="h-8 px-2.5 rounded-lg bg-surface border border-border-subtle hover:border-brand/50 text-brand text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5" strokeWidth={2} />
+                  Conversor
+                </button>
+              </div>
+
               {ingredients.length === 0 ? (
                 <p className="text-sm text-ink-muted">
                   Nenhum ingrediente cadastrado.
@@ -431,10 +595,23 @@ export function RecipeDetailView({
                 <ul className="space-y-3">
                   {ingredients.map((ing, idx) => {
                     const checked = checkedIds.has(idx);
-                    const prevGroup = idx > 0 ? ingredients[idx - 1].group_name : "";
+                    const prevGroup =
+                      idx > 0 ? ingredients[idx - 1].group_name : "";
                     const showGroupHeader =
                       Boolean(ing.group_name?.trim()) &&
                       ing.group_name !== prevGroup;
+
+                    const scaledQty = scaleQuantity(
+                      ing.quantity,
+                      baseServings,
+                      desiredServings
+                    );
+                    const quickEq = getQuickEquivalence(
+                      scaledQty,
+                      ing.unit,
+                      ing.name
+                    );
+                    const unitKey = normalizeUnitKey(ing.unit);
 
                     return (
                       <li key={ing.id ?? idx} className="space-y-2">
@@ -443,36 +620,61 @@ export function RecipeDetailView({
                             {ing.group_name}
                           </p>
                         )}
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={checked}
-                          onClick={() => toggleIngredient(idx)}
-                          className="w-full flex items-start gap-3 text-left group cursor-pointer"
-                        >
-                          <span
-                            className={`w-[22px] h-[22px] rounded-[4px] border border-brand flex items-center justify-center shrink-0 transition-colors mt-0.5 ${
-                              checked
-                                ? "bg-brand text-white"
-                                : "bg-transparent group-hover:bg-tint"
-                            }`}
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            onClick={() => toggleIngredient(idx)}
+                            className="flex-1 flex items-start gap-3 text-left group cursor-pointer"
                           >
-                            {checked && (
-                              <Check className="w-3.5 h-3.5" strokeWidth={2.75} />
-                            )}
-                          </span>
+                            <span
+                              className={`w-[22px] h-[22px] rounded-[4px] border border-brand flex items-center justify-center shrink-0 transition-colors mt-0.5 ${
+                                checked
+                                  ? "bg-brand text-white"
+                                  : "bg-transparent group-hover:bg-tint"
+                              }`}
+                            >
+                              {checked && (
+                                <Check
+                                  className="w-3.5 h-3.5"
+                                  strokeWidth={2.75}
+                                />
+                              )}
+                            </span>
 
-                          <span
-                            className={`text-[15px] leading-[22px] font-normal text-ink transition-opacity ${
-                              checked ? "line-through opacity-50" : ""
-                            }`}
-                          >
-                            {formatIngredientText(ing)}
-                            {ing.note?.trim() && (
-                              <span className="text-ink-muted"> ({ing.note})</span>
-                            )}
-                          </span>
-                        </button>
+                            <span
+                              className={`text-[15px] leading-[22px] font-normal text-ink transition-opacity ${
+                                checked ? "line-through opacity-50" : ""
+                              }`}
+                            >
+                              {formatIngredientText(ing, scaledQty)}
+                              {ing.note?.trim() && (
+                                <span className="text-ink-muted">
+                                  {" "}
+                                  ({ing.note})
+                                </span>
+                              )}
+                            </span>
+                          </button>
+
+                          {quickEq && unitKey && scaledQty && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openConverter({
+                                  amount: scaledQty,
+                                  fromUnit: unitKey,
+                                  ingredientName: ing.name,
+                                })
+                              }
+                              title="Abrir conversor com este ingrediente"
+                              className="shrink-0 mt-0.5 px-2 py-0.5 rounded-full bg-tint/80 hover:bg-tint text-brand text-[11px] font-semibold tabular-nums transition-colors cursor-pointer"
+                            >
+                              {quickEq}
+                            </button>
+                          )}
+                        </div>
                       </li>
                     );
                   })}
@@ -482,9 +684,60 @@ export function RecipeDetailView({
 
             {/* Modo de preparo */}
             <section className="space-y-4 md:col-span-7">
-              <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
-                Modo de preparo
-              </h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
+                  Modo de preparo
+                </h2>
+
+                <button
+                  type="button"
+                  onClick={() => setQuickTimerOpen((v) => !v)}
+                  className="h-8 px-2.5 rounded-lg bg-tint hover:bg-tint/80 text-brand text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Timer className="w-3.5 h-3.5" strokeWidth={2} />+ Timer
+                </button>
+              </div>
+
+              {quickTimerOpen && (
+                <form
+                  onSubmit={handleStartCustomTimer}
+                  className="bg-tint rounded-xl p-3 flex flex-wrap items-center gap-2"
+                >
+                  <div className="flex items-center gap-1.5">
+                    {[5, 10, 15, 30].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          startTimer(`${recipe.title} (${m} min)`, m * 60);
+                          setQuickTimerOpen(false);
+                        }}
+                        className="h-8 px-2.5 rounded-lg bg-surface border border-border-subtle hover:border-brand text-xs font-semibold text-ink hover:text-brand tabular-nums cursor-pointer"
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <input
+                      type="number"
+                      min={1}
+                      max={600}
+                      value={customMinutes}
+                      onChange={(e) => setCustomMinutes(e.target.value)}
+                      aria-label="Minutos do timer"
+                      className="w-16 h-8 px-2 rounded-lg border border-border-subtle bg-surface text-xs font-semibold text-ink tabular-nums"
+                    />
+                    <span className="text-xs text-ink-muted">min</span>
+                    <button
+                      type="submit"
+                      className="h-8 px-3 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Iniciar
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {steps.length === 0 ? (
                 <p className="text-sm text-ink-muted">
@@ -492,26 +745,65 @@ export function RecipeDetailView({
                 </p>
               ) : (
                 <ol className="space-y-5">
-                  {steps.map((step) => (
-                    <li key={step.id ?? step.step_number} className="space-y-2">
-                      <p className="text-[15px] leading-[23px] font-normal text-ink whitespace-pre-line">
-                        {step.instruction}
-                      </p>
+                  {steps.map((step) => {
+                    const mins = step.timer_seconds
+                      ? Math.max(1, Math.round(step.timer_seconds / 60))
+                      : 0;
+                    const started = justStartedStep === step.step_number;
 
-                      {step.timer_seconds && step.timer_seconds > 0 && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tint text-brand text-xs font-semibold tabular-nums">
-                          <Timer className="w-3.5 h-3.5" strokeWidth={2} />
-                          {Math.round(step.timer_seconds / 60)} min
-                        </span>
-                      )}
-                    </li>
-                  ))}
+                    return (
+                      <li
+                        key={step.id ?? step.step_number}
+                        className="space-y-2"
+                      >
+                        <p className="text-[15px] leading-[23px] font-normal text-ink whitespace-pre-line">
+                          {step.instruction}
+                        </p>
+
+                        {step.timer_seconds && step.timer_seconds > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleStartStepTimer(
+                                step.step_number,
+                                step.timer_seconds!
+                              )
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                              started
+                                ? "bg-brand text-white"
+                                : "bg-tint hover:bg-brand hover:text-white text-brand"
+                            }`}
+                          >
+                            {started ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                                Timer iniciado ({mins} min)
+                              </>
+                            ) : (
+                              <>
+                                <Timer className="w-3.5 h-3.5" strokeWidth={2} />
+                                {mins} min
+                                <Play className="w-3 h-3 fill-current ml-0.5" />
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </section>
           </div>
         )}
       </div>
+
+      <MeasureConverterDialog
+        open={converterOpen}
+        onClose={() => setConverterOpen(false)}
+        preset={converterPreset}
+      />
     </article>
   );
 }
