@@ -671,7 +671,13 @@ export function RecipeDetailView({
                     return (
                       <li key={ing.id ?? idx} className="space-y-2">
                         {showGroupHeader && (
-                          <p className="text-xs font-bold uppercase tracking-wider text-brand pt-2">
+                          <p
+                            className={`text-xs font-bold uppercase tracking-wider text-brand ${
+                              idx > 0
+                                ? "pt-3.5 mt-1 border-t border-border-subtle/70"
+                                : "pt-1"
+                            }`}
+                          >
                             {ing.group_name}
                           </p>
                         )}
