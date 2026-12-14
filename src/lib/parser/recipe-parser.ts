@@ -10,10 +10,10 @@ const UNICODE_FRACTIONS: Record<string, string> = {
 };
 
 const UNIT_PATTERNS: Array<{ regex: RegExp; normalized: string }> = [
-  { regex: /^colher(?:es)?\s+de\s+sopa\b/i, normalized: "colher de sopa" },
-  { regex: /^colher(?:es)?\s+de\s+ch[aá]\b/i, normalized: "colher de chá" },
-  { regex: /^colher(?:es)?\s+de\s+sobremesa\b/i, normalized: "colher de sobremesa" },
-  { regex: /^colher(?:es)?\s+de\s+caf[eé]\b/i, normalized: "colher de café" },
+  { regex: /^col(?:her(?:es)?|\.?)\s+(?:de\s+)?sopa\b/i, normalized: "colher de sopa" },
+  { regex: /^col(?:her(?:es)?|\.?)\s+(?:de\s+)?ch[aá]\b/i, normalized: "colher de chá" },
+  { regex: /^col(?:her(?:es)?|\.?)\s+(?:de\s+)?sobremesa\b/i, normalized: "colher de sobremesa" },
+  { regex: /^col(?:her(?:es)?|\.?)\s+(?:de\s+)?caf[eé]\b/i, normalized: "colher de café" },
   { regex: /^c\.?\s*s\.?\b/i, normalized: "colher de sopa" },
   { regex: /^c\.?\s*c\.?\b/i, normalized: "colher de chá" },
   { regex: /^x[ií]cara(?:s)?(?:\s+de\s+ch[aá])?\b/i, normalized: "xícara" },
@@ -280,4 +280,73 @@ export function formatQuantity(quantity: number | null): string {
 
   if (Math.abs(frac) < 0.02) return String(whole);
   return Number(quantity.toFixed(2)).toString().replace(".", ",");
+}
+
+const COMPACT_INPUT_UNITS = new Set(["g", "kg", "ml", "l"]);
+
+/**
+ * Interpreta um campo único de quantidade + medida digitado pelo usuário
+ * (ex: "200g", "2 xícaras", "1/2 col. sopa", "1,5 L", "a gosto", "3")
+ * preservando compatibilidade com escala de porções e conversor de medidas.
+ */
+export function parseQuantityAndUnit(raw: string): {
+  quantity: number | null;
+  unit: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { quantity: null, unit: "" };
+  }
+
+  if (/^a\s+gosto$/i.test(trimmed)) {
+    return { quantity: null, unit: "a gosto" };
+  }
+
+  const cleaned = replaceUnicodeFractions(trimmed).replace(/\s+/g, " ").trim();
+
+  const qtyMatch = cleaned.match(
+    /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*(.*)$/
+  );
+  if (!qtyMatch) {
+    return { quantity: null, unit: trimmed };
+  }
+
+  const quantity = parseQuantityToken(qtyMatch[1]);
+  const rest = qtyMatch[2].trim();
+  if (!rest) {
+    return { quantity, unit: "" };
+  }
+
+  for (const pattern of UNIT_PATTERNS) {
+    const m = rest.match(pattern.regex);
+    if (m) {
+      const leftover = rest.slice(m[0].length).replace(/^\.+/, "").trim();
+      if (!leftover) {
+        return { quantity, unit: pattern.normalized };
+      }
+      break;
+    }
+  }
+
+  return { quantity, unit: rest };
+}
+
+/**
+ * Formata `{ quantity, unit }` de volta para edição em campo único.
+ */
+export function formatQuantityAndUnitInput(
+  quantity: number | null,
+  unit: string
+): string {
+  const qtyStr = formatQuantity(quantity);
+  const cleanUnit = unit.trim();
+
+  if (qtyStr && cleanUnit) {
+    if (COMPACT_INPUT_UNITS.has(cleanUnit.toLowerCase())) {
+      return `${qtyStr}${cleanUnit}`;
+    }
+    return `${qtyStr} ${cleanUnit}`;
+  }
+
+  return qtyStr || cleanUnit;
 }

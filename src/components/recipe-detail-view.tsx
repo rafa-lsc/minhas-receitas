@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
   MoreVertical,
@@ -17,6 +18,7 @@ import {
   Scale,
   Play,
   Share2,
+  ExternalLink,
 } from "lucide-react";
 import type { Recipe, RecipeIngredient } from "@/types/database";
 import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
@@ -35,6 +37,7 @@ import {
   normalizeUnitKey,
 } from "@/lib/kitchen/measures";
 import { saveRecipeDetailToCache } from "@/lib/offline/recipe-cache";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface RecipeDetailViewProps {
   recipe: Recipe;
@@ -68,20 +71,93 @@ function formatMultiplier(base: number, desired: number): string {
   return `${Number(ratio.toFixed(1)).toString().replace(".", ",")}x`;
 }
 
+type ReferenceSegment =
+  | { type: "text"; text: string }
+  | { type: "link"; text: string; href: string };
+
+const EMBEDDED_URL_REGEX =
+  /(https?:\/\/[^\s<>"']+|(?:www\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}(?:\/[^\s<>"']*)?)/gi;
+
 function toSafeExternalHref(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed || /\s/.test(trimmed)) return null;
   const candidate = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
   try {
     const parsed = new URL(candidate);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? parsed.toString()
-      : null;
+    const hasValidProtocol =
+      parsed.protocol === "http:" || parsed.protocol === "https:";
+    const hasValidHost =
+      parsed.hostname.includes(".") &&
+      !parsed.hostname.startsWith(".") &&
+      !parsed.hostname.endsWith(".");
+    return hasValidProtocol && hasValidHost ? parsed.toString() : null;
   } catch {
     return null;
   }
+}
+
+function trimTrailingUrlPunctuation(rawUrl: string): {
+  url: string;
+  trailing: string;
+} {
+  let url = rawUrl;
+  let trailing = "";
+
+  while (url.length > 0) {
+    const last = url[url.length - 1];
+    if (/[.,;:!?'"\]}]/.test(last)) {
+      trailing = last + trailing;
+      url = url.slice(0, -1);
+      continue;
+    }
+    if (last === ")") {
+      const opens = (url.match(/\(/g) ?? []).length;
+      const closes = (url.match(/\)/g) ?? []).length;
+      if (closes > opens) {
+        trailing = last + trailing;
+        url = url.slice(0, -1);
+        continue;
+      }
+    }
+    break;
+  }
+
+  return { url, trailing };
+}
+
+function parseReferenceSegments(raw: string): ReferenceSegment[] {
+  const segments: ReferenceSegment[] = [];
+  let lastIndex = 0;
+
+  for (const match of raw.matchAll(EMBEDDED_URL_REGEX)) {
+    const matchText = match[0];
+    const start = match.index ?? 0;
+
+    // Ignora domínios que fazem parte de um e-mail (ex: nome@gmail.com)
+    if (start > 0 && raw[start - 1] === "@") {
+      continue;
+    }
+
+    const { url, trailing } = trimTrailingUrlPunctuation(matchText);
+    const safeHref = toSafeExternalHref(url);
+    if (!safeHref) continue;
+
+    if (start > lastIndex) {
+      segments.push({ type: "text", text: raw.slice(lastIndex, start) });
+    }
+    segments.push({ type: "link", text: url, href: safeHref });
+
+    const endOfUrl = start + matchText.length - trailing.length;
+    lastIndex = endOfUrl;
+  }
+
+  if (lastIndex < raw.length) {
+    segments.push({ type: "text", text: raw.slice(lastIndex) });
+  }
+
+  return segments.length > 0 ? segments : [{ type: "text", text: raw }];
 }
 
 function formatIngredientText(
@@ -122,6 +198,7 @@ export function RecipeDetailView({
   backHref = "/",
 }: RecipeDetailViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { startTimer } = useTimers();
   const { isOnline } = useNetworkStatus();
 
@@ -240,6 +317,8 @@ export function RecipeDetailView({
       .delete()
       .eq("id", recipe.id);
     if (!error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push("/");
       router.refresh();
     } else {
@@ -508,25 +587,52 @@ export function RecipeDetailView({
                 <h2 className="text-[19px] leading-[25px] font-bold text-ink">
                   Referências
                 </h2>
-                <ul className="space-y-3">
-                  {references.map((url, index) => {
-                    const safeHref = toSafeExternalHref(url);
+                <ul className="space-y-2.5">
+                  {references.map((rawRef, index) => {
+                    const segments = parseReferenceSegments(rawRef);
+                    const isSingleLink =
+                      segments.length === 1 && segments[0].type === "link";
+
                     return (
                       <li
-                        key={`${url}-${index}`}
-                        className="text-[13px] leading-[18px]"
+                        key={`${rawRef}-${index}`}
+                        className="text-[14px] leading-[20px]"
                       >
-                        {safeHref ? (
+                        {isSingleLink && segments[0].type === "link" ? (
                           <a
-                            href={safeHref}
+                            href={segments[0].href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-ink hover:text-brand underline-offset-2 hover:underline break-all transition-colors"
+                            className="inline-flex items-start gap-2 py-1 text-brand hover:text-brand-hover font-medium underline underline-offset-2 break-all transition-colors"
                           >
-                            {url}
+                            <ExternalLink
+                              className="w-4 h-4 shrink-0 mt-0.5"
+                              strokeWidth={2}
+                            />
+                            <span>{segments[0].text}</span>
                           </a>
                         ) : (
-                          <span className="text-ink break-words">{url}</span>
+                          <span className="text-ink break-words">
+                            {segments.map((seg, segIdx) =>
+                              seg.type === "link" ? (
+                                <a
+                                  key={segIdx}
+                                  href={seg.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-baseline gap-1 text-brand hover:text-brand-hover font-medium underline underline-offset-2 break-all transition-colors"
+                                >
+                                  <span>{seg.text}</span>
+                                  <ExternalLink
+                                    className="w-3.5 h-3.5 shrink-0 self-center"
+                                    strokeWidth={2}
+                                  />
+                                </a>
+                              ) : (
+                                <span key={segIdx}>{seg.text}</span>
+                              )
+                            )}
+                          </span>
                         )}
                       </li>
                     );
@@ -558,9 +664,23 @@ export function RecipeDetailView({
           >
             {/* Ingredientes */}
             <section className="space-y-4 md:col-span-5">
-              <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
-                Ingredientes
-              </h2>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 className="text-[36px] leading-[43px] font-bold tracking-[-0.9px] text-ink">
+                  Ingredientes
+                </h2>
+
+                {checkedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedIds(new Set())}
+                    aria-label={`Limpar seleção de ${checkedIds.size} ${checkedIds.size === 1 ? "ingrediente" : "ingredientes"}`}
+                    className="h-8 px-2.5 mb-1 rounded-lg bg-tint hover:bg-tint/80 text-brand text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer tabular-nums"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                    Limpar seleção ({checkedIds.size})
+                  </button>
+                )}
+              </div>
 
               {/* Barra compacta de cozinha: ajuste dinâmico de porções + conversor */}
               <div className="bg-tint rounded-[12px] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -652,7 +772,13 @@ export function RecipeDetailView({
                     return (
                       <li key={ing.id ?? idx} className="space-y-2">
                         {showGroupHeader && (
-                          <p className="text-xs font-bold uppercase tracking-wider text-brand pt-2">
+                          <p
+                            className={`text-xs font-bold uppercase tracking-wider text-brand ${
+                              idx > 0
+                                ? "pt-3.5 mt-1 border-t border-border-subtle/70"
+                                : "pt-1"
+                            }`}
+                          >
                             {ing.group_name}
                           </p>
                         )}

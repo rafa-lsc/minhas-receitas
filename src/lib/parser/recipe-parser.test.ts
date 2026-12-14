@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   parseFreeTextRecipe,
   parseIngredientLine,
+  parseQuantityAndUnit,
+  formatQuantityAndUnitInput,
   detectTimerSeconds,
   formatQuantity,
 } from "./recipe-parser.ts";
@@ -69,5 +71,27 @@ Modo de preparo:
     assert.equal(formatQuantity(1.5), "1 ½");
     assert.equal(formatQuantity(2.25), "2 ¼");
     assert.equal(formatQuantity(250), "250");
+  });
+
+  it("interpreta e formata campo único de quantidade com medida", () => {
+    assert.deepEqual(parseQuantityAndUnit("200g"), { quantity: 200, unit: "g" });
+    assert.deepEqual(parseQuantityAndUnit("2 xícaras"), { quantity: 2, unit: "xícara" });
+    assert.deepEqual(parseQuantityAndUnit("1/2 col. sopa"), {
+      quantity: 0.5,
+      unit: "colher de sopa",
+    });
+    assert.deepEqual(parseQuantityAndUnit("1,5 L"), { quantity: 1.5, unit: "l" });
+    assert.deepEqual(parseQuantityAndUnit("a gosto"), { quantity: null, unit: "a gosto" });
+    assert.deepEqual(parseQuantityAndUnit("3"), { quantity: 3, unit: "" });
+    assert.deepEqual(parseQuantityAndUnit("2 latas pequenas"), {
+      quantity: 2,
+      unit: "latas pequenas",
+    });
+
+    assert.equal(formatQuantityAndUnitInput(200, "g"), "200g");
+    assert.equal(formatQuantityAndUnitInput(2, "xícara"), "2 xícara");
+    assert.equal(formatQuantityAndUnitInput(0.5, "colher de sopa"), "½ colher de sopa");
+    assert.equal(formatQuantityAndUnitInput(null, "a gosto"), "a gosto");
+    assert.equal(formatQuantityAndUnitInput(3, ""), "3");
   });
 });

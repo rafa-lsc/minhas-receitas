@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChefHat,
   BookOpen,
@@ -18,6 +19,11 @@ import {
   NetworkStatusProvider,
   useNetworkStatus,
 } from "@/components/network-status-provider";
+import {
+  cookbooksQueryOptions,
+  profileQueryOptions,
+  recipesQueryOptions,
+} from "@/lib/queries/app-queries";
 
 const NAV_ITEMS = [
   {
@@ -43,8 +49,52 @@ const NAV_ITEMS = [
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isOnline } = useNetworkStatus();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  // Pré-carrega rotas e dados das 3 abas em segundo plano para troca instantânea
+  useEffect(() => {
+    for (const item of NAV_ITEMS) {
+      router.prefetch(item.href);
+    }
+
+    if (!isOnline) return;
+
+    const timer = window.setTimeout(() => {
+      void queryClient.prefetchQuery(recipesQueryOptions());
+      void queryClient.prefetchQuery(cookbooksQueryOptions());
+      void queryClient.prefetchQuery(profileQueryOptions());
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [router, queryClient, isOnline]);
+
+  function prefetchTab(href: string) {
+    router.prefetch(href);
+    if (!isOnline) return;
+    if (href === "/") {
+      void queryClient.prefetchQuery(recipesQueryOptions());
+    } else if (href === "/livros") {
+      void queryClient.prefetchQuery(cookbooksQueryOptions());
+    } else if (href === "/perfil") {
+      void queryClient.prefetchQuery(profileQueryOptions());
+    }
+  }
+
+  function isNavActive(href: string) {
+    if (pendingHref !== null) {
+      return pendingHref === href;
+    }
+    return href === "/"
+      ? pathname === "/" || pathname.startsWith("/receitas/")
+      : pathname.startsWith(href);
+  }
 
   const hideMobileFab = pathname.startsWith("/receitas/");
 
@@ -62,14 +112,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
           <nav aria-label="Navegação principal" className="space-y-1.5">
             {NAV_ITEMS.map(({ href, label, desktopIcon: Icon }) => {
-              const active =
-                href === "/"
-                  ? pathname === "/" || pathname.startsWith("/receitas/")
-                  : pathname.startsWith(href);
+              const active = isNavActive(href);
               return (
                 <Link
                   key={href}
                   href={href}
+                  prefetch={true}
+                  onMouseEnter={() => prefetchTab(href)}
+                  onFocus={() => prefetchTab(href)}
+                  onClick={() => {
+                    if (pathname !== href) setPendingHref(href);
+                  }}
                   aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
                     active
@@ -123,14 +176,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       >
         <div className="grid grid-cols-3 max-w-md mx-auto px-3 py-2.5">
           {NAV_ITEMS.map(({ href, label, mobileSvg }) => {
-            const active =
-              href === "/"
-                ? pathname === "/" || pathname.startsWith("/receitas/")
-                : pathname.startsWith(href);
+            const active = isNavActive(href);
             return (
               <Link
                 key={href}
                 href={href}
+                prefetch={true}
+                onTouchStart={() => prefetchTab(href)}
+                onMouseEnter={() => prefetchTab(href)}
+                onClick={() => {
+                  if (pathname !== href) setPendingHref(href);
+                }}
                 aria-current={active ? "page" : undefined}
                 className={`min-h-[64px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
                   active

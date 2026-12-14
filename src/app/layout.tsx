@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/pwa-register";
+import { QueryProvider } from "@/components/query-provider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -54,7 +55,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh bg-canvas text-ink antialiased selection:bg-brand/15">
         <PwaRegister />
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

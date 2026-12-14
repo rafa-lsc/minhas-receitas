@@ -57,8 +57,8 @@ export function ModalDialog({
 
   const positionClass =
     variant === "sheet"
-      ? "m-0 mt-auto sm:m-auto w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl"
-      : "m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl";
+      ? "m-0 mt-auto w-full max-w-none max-h-[90dvh] rounded-t-3xl border-t sm:m-auto sm:max-w-md sm:rounded-2xl sm:border"
+      : "m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] rounded-2xl border";
 
   return (
     <dialog
@@ -66,9 +66,9 @@ export function ModalDialog({
       {...({ closedby: "any" } as Record<string, string>)}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`${positionClass} bg-surface text-ink border border-border-subtle p-0 shadow-xl backdrop:bg-black/50`}
+      className={`${positionClass} bg-surface text-ink border-border-subtle p-0 shadow-xl backdrop:bg-black/50`}
     >
-      <div className="p-5 sm:p-6 space-y-4">
+      <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-xl font-bold tracking-tight text-ink">
             {title}

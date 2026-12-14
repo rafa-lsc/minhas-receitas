@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  createServerSupabaseClient,
+  getServerUserId,
+} from "@/lib/supabase/server";
 import { CookbookDetailView } from "@/components/cookbook-detail-view";
 import type {
   Cookbook,
@@ -17,11 +20,9 @@ export default async function CookbookDetailPage({
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getServerUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     notFound();
   }
 
@@ -45,7 +46,7 @@ export default async function CookbookDetailPage({
     supabase
       .from("recipes")
       .select("id, title, cover_image_path, prep_time_min, servings, yield_unit")
-      .eq("owner_id", user.id)
+      .eq("owner_id", userId)
       .order("updated_at", { ascending: false }),
   ]);
 
@@ -55,9 +56,9 @@ export default async function CookbookDetailPage({
 
   const typedBook = cookbook as Cookbook;
   const members = (memberRows ?? []) as unknown as CookbookMember[];
-  const myMembership = members.find((m) => m.user_id === user.id);
+  const myMembership = members.find((m) => m.user_id === userId);
   const myRole: CookbookRole =
-    typedBook.owner_id === user.id
+    typedBook.owner_id === userId
       ? "owner"
       : myMembership?.role ?? "viewer";
 
@@ -80,7 +81,7 @@ export default async function CookbookDetailPage({
     <CookbookDetailView
       cookbook={typedBook}
       myRole={myRole}
-      currentUserId={user.id}
+      currentUserId={userId}
       initialRecipes={linkedRecipes}
       myOwnRecipes={
         (myRecipes ?? []) as Array<

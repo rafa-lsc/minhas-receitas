@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Users, Utensils, LogIn, CheckCircle2, ShieldCheck } from "lucide-react";
 import type { CookbookInvitePreview } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface InviteAcceptViewProps {
   token: string;
@@ -20,6 +22,7 @@ export function InviteAcceptView({
   isAuthenticated,
 }: InviteAcceptViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +38,7 @@ export function InviteAcceptView({
       if (rpcError || !cookbookId) {
         throw rpcError ?? new Error("Não foi possível aceitar o convite.");
       }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push(`/livros/${cookbookId}`);
       router.refresh();
     } catch (err) {

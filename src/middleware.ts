@@ -12,10 +12,16 @@ function isPublicPath(pathname: string) {
 
 export async function middleware(request: NextRequest) {
   if (!isSupabaseConfigured()) {
-    return NextResponse.next();
+    const headers = new Headers(request.headers);
+    headers.delete("x-auth-user-id");
+    return NextResponse.next({ request: { headers } });
   }
 
-  let supabaseResponse = NextResponse.next({ request });
+  const cookiesToApply: Array<{
+    name: string;
+    value: string;
+    options?: CookieOptions;
+  }> = [];
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,15 +32,16 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(
-          cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>
+          cookiesToSet: Array<{
+            name: string;
+            value: string;
+            options?: CookieOptions;
+          }>
         ) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
+          cookiesToApply.push(...cookiesToSet);
         },
       },
     }
@@ -58,6 +65,20 @@ export async function middleware(request: NextRequest) {
     homeUrl.pathname = "/";
     homeUrl.search = "";
     return NextResponse.redirect(homeUrl);
+  }
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-auth-user-id");
+  if (user) {
+    requestHeaders.set("x-auth-user-id", user.id);
+  }
+
+  const supabaseResponse = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+
+  for (const { name, value, options } of cookiesToApply) {
+    supabaseResponse.cookies.set(name, value, options);
   }
 
   return supabaseResponse;

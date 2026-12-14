@@ -1,5 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getSupabaseEnv } from "./env";
 
 export async function createServerSupabaseClient() {
@@ -24,4 +24,23 @@ export async function createServerSupabaseClient() {
       },
     },
   });
+}
+
+/**
+ * Reutiliza o user.id já verificado pelo middleware via `supabase.auth.getUser()`,
+ * evitando um segundo round-trip HTTPS ao Supabase Auth na mesma requisição.
+ */
+export async function getServerUserId(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>
+): Promise<string | null> {
+  const headerStore = await headers();
+  const verifiedUserId = headerStore.get("x-auth-user-id");
+  if (verifiedUserId) {
+    return verifiedUserId;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user?.id ?? null;
 }

@@ -58,10 +58,10 @@ function LoginContent() {
   }
 
   return (
-    <main className="min-h-dvh flex flex-col items-center justify-center px-5 py-10 bg-canvas">
+    <main className="min-h-dvh flex flex-col items-center justify-start px-5 pt-10 sm:pt-16 pb-10 bg-canvas">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2.5">
-          <BrandLogo className="mx-auto w-16 h-16" />
+          <BrandLogo className="mx-auto w-28 h-28 sm:w-32 sm:h-32" />
           <h1 className="text-3xl font-bold tracking-tight text-ink">
             Minhas Receitas
           </h1>
