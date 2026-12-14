@@ -167,6 +167,7 @@ export function parseFreeTextRecipe(rawText: string): RecipeFormInput {
 
   let title = "";
   let servings = 4;
+  let yieldUnit = "porções";
   let prepTimeMin: number | null = null;
   const ingredients: RecipeIngredient[] = [];
   const steps: RecipeStep[] = [];
@@ -188,9 +189,14 @@ export function parseFreeTextRecipe(rawText: string): RecipeFormInput {
 
     // Detect metadata lines in header
     if (section === "header") {
-      const servingsMatch = line.match(/(?:rende|rendimento|por[cç][õo]es)\s*:?\s*(\d+)/i);
+      const servingsMatch = line.match(
+        /(?:rende|rendimento|por[cç][õo]es)\s*:?\s*(\d+)(?:\s+([a-zA-ZÀ-ÿ]+))?/i
+      );
       if (servingsMatch) {
         servings = Math.max(1, Number(servingsMatch[1]));
+        if (servingsMatch[2]) {
+          yieldUnit = servingsMatch[2].toLowerCase();
+        }
         continue;
       }
 
@@ -240,7 +246,10 @@ export function parseFreeTextRecipe(rawText: string): RecipeFormInput {
     title: title || "Nova Receita",
     description: "",
     servings,
+    yield_unit: yieldUnit,
     prep_time_min: prepTimeMin,
+    difficulty: null,
+    reference_urls: [],
     tags: [],
     cover_image_path: null,
     ingredients,

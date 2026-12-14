@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Seu livro de receitas pessoal no celular — medidas, porções, timers e compartilhamento prático.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FAF7F2",
-    theme_color: "#C4552D",
+    background_color: "#E8F2FB",
+    theme_color: "#2F5AD9",
     lang: "pt-BR",
     orientation: "portrait-primary",
     icons: [

@@ -12,6 +12,8 @@ import {
   Save,
   Sparkles,
   Clock,
+  Star,
+  Link2,
 } from "lucide-react";
 import type { RecipeFormInput, RecipeIngredient, RecipeStep } from "@/types/database";
 import { parseFreeTextRecipe } from "@/lib/parser/recipe-parser";
@@ -44,7 +46,10 @@ const DEFAULT_FORM: RecipeFormInput = {
   title: "",
   description: "",
   servings: 4,
+  yield_unit: "porções",
   prep_time_min: null,
+  difficulty: null,
+  reference_urls: [],
   tags: [],
   cover_image_path: null,
   ingredients: [EMPTY_INGREDIENT(0)],
@@ -62,6 +67,9 @@ export function RecipeEditor({
   const [pasteText, setPasteText] = useState("");
   const [form, setForm] = useState<RecipeFormInput>(initialData ?? DEFAULT_FORM);
   const [tagsText, setTagsText] = useState((initialData?.tags ?? []).join(", "));
+  const [referencesText, setReferencesText] = useState(
+    (initialData?.reference_urls ?? []).join("\n")
+  );
   const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +144,13 @@ export function RecipeEditor({
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const parsedReferences = referencesText
+        .split(/\r?\n/)
+        .map((u) => u.trim())
+        .filter(Boolean);
+
+      const yieldUnit = form.yield_unit.trim() || "porções";
+
       let targetRecipeId = recipeId;
 
       if (mode === "create") {
@@ -146,7 +161,10 @@ export function RecipeEditor({
             title: form.title.trim(),
             description: form.description.trim(),
             servings: Math.max(1, Number(form.servings) || 1),
+            yield_unit: yieldUnit,
             prep_time_min: form.prep_time_min ? Number(form.prep_time_min) : null,
+            difficulty: form.difficulty,
+            reference_urls: parsedReferences,
             tags: parsedTags,
             cover_image_path: form.cover_image_path,
           })
@@ -162,7 +180,10 @@ export function RecipeEditor({
             title: form.title.trim(),
             description: form.description.trim(),
             servings: Math.max(1, Number(form.servings) || 1),
+            yield_unit: yieldUnit,
             prep_time_min: form.prep_time_min ? Number(form.prep_time_min) : null,
+            difficulty: form.difficulty,
+            reference_urls: parsedReferences,
             tags: parsedTags,
             cover_image_path: form.cover_image_path,
           })
@@ -344,9 +365,20 @@ export function RecipeEditor({
                   />
                 </label>
 
-                <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-ink-muted">Descrição</span>
+                  <textarea
+                    rows={2}
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Ex: Clássico da confeitaria francesa, fácil de fazer..."
+                    className="w-full p-3 rounded-xl border border-border-subtle bg-canvas text-ink text-sm italic placeholder:not-italic focus:outline-none focus:ring-2 focus:ring-brand/40"
+                  />
+                </label>
+
+                <div className="grid grid-cols-3 gap-2.5">
                   <label className="block space-y-1">
-                    <span className="text-xs font-medium text-ink-muted">Porções</span>
+                    <span className="text-xs font-medium text-ink-muted">Rendimento</span>
                     <input
                       type="number"
                       min={1}
@@ -355,8 +387,27 @@ export function RecipeEditor({
                       onChange={(e) =>
                         setForm({ ...form, servings: Math.max(1, Number(e.target.value) || 1) })
                       }
-                      className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                      className="w-full min-h-11 px-3 rounded-xl border border-border-subtle bg-canvas text-ink text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/40"
                     />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-ink-muted">Unidade</span>
+                    <input
+                      type="text"
+                      list="yield-unit-suggestions"
+                      value={form.yield_unit}
+                      onChange={(e) => setForm({ ...form, yield_unit: e.target.value })}
+                      placeholder="porções"
+                      className="w-full min-h-11 px-3 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+                    />
+                    <datalist id="yield-unit-suggestions">
+                      <option value="porções" />
+                      <option value="unidades" />
+                      <option value="fatias" />
+                      <option value="pratos" />
+                      <option value="copos" />
+                    </datalist>
                   </label>
 
                   <label className="block space-y-1">
@@ -371,22 +422,60 @@ export function RecipeEditor({
                           prep_time_min: e.target.value ? Number(e.target.value) : null,
                         })
                       }
-                      placeholder="Ex: 35"
-                      className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                      placeholder="Ex: 20"
+                      className="w-full min-h-11 px-3 rounded-xl border border-border-subtle bg-canvas text-ink text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/40"
                     />
                   </label>
                 </div>
 
+                <div className="space-y-1">
+                  <span className="text-xs font-medium text-ink-muted">
+                    Dificuldade (opcional)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((level) => {
+                      const active = (form.difficulty ?? 0) >= level;
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              difficulty: form.difficulty === level ? null : level,
+                            })
+                          }
+                          aria-label={`Dificuldade ${level} de 5`}
+                          aria-pressed={active}
+                          className="w-9 h-9 rounded-lg bg-tint/60 hover:bg-tint flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Star
+                            className={`w-5 h-5 ${
+                              active ? "fill-brand text-brand" : "text-brand/45"
+                            }`}
+                            strokeWidth={1.75}
+                          />
+                        </button>
+                      );
+                    })}
+                    {form.difficulty && (
+                      <span className="text-xs font-medium text-ink-muted ml-1.5 tabular-nums">
+                        {form.difficulty}/5
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-ink-muted">
-                    Tags (separadas por vírgula)
+                    Categoria e tags (separadas por vírgula — a 1ª aparece no topo)
                   </span>
                   <input
                     type="text"
                     value={tagsText}
                     onChange={(e) => setTagsText(e.target.value)}
-                    placeholder="Ex: Jantar, Massa, Rápido"
-                    className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    placeholder="Ex: Sobremesas, Chocolate, Rápido"
+                    className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
                   />
                 </label>
               </div>
@@ -563,6 +652,26 @@ export function RecipeEditor({
                 </div>
               ))}
             </div>
+          </section>
+
+          {/* References */}
+          <section className="bg-surface border border-border-subtle rounded-2xl p-5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-brand" strokeWidth={1.75} />
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Referências (opcional)
+              </h2>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Cole links de inspiração ou vídeos (um link por linha).
+            </p>
+            <textarea
+              rows={3}
+              value={referencesText}
+              onChange={(e) => setReferencesText(e.target.value)}
+              placeholder={`https://www.exemplo.com/receita-original\nhttps://youtu.be/...`}
+              className="w-full p-3 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
+            />
           </section>
 
           {error && (

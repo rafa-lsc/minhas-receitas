@@ -34,7 +34,10 @@ export interface Recipe {
   description: string;
   cover_image_path: string | null;
   servings: number;
+  yield_unit: string;
   prep_time_min: number | null;
+  difficulty: number | null;
+  reference_urls: string[];
   tags: string[];
   visibility: RecipeVisibility;
   share_token: string | null;
@@ -50,7 +53,10 @@ export interface RecipeFormInput {
   title: string;
   description: string;
   servings: number;
+  yield_unit: string;
   prep_time_min: number | null;
+  difficulty: number | null;
+  reference_urls: string[];
   tags: string[];
   cover_image_path: string | null;
   ingredients: RecipeIngredient[];

@@ -10,37 +10,69 @@
     color-scheme: light;
   }
 
-  /* Design System — Minhas Receitas (Papel, Terracota & Azul Ardósia — sem verde) */
-  --bg-canvas: light-dark(#FAF7F2, #171412);
-  --bg-surface: light-dark(#FFFFFF, #221E1B);
-  --bg-subtle: light-dark(#F2ECE1, #2D2723);
-  --border-subtle: light-dark(#E6DDD0, #3A322C);
+  /* Design System — Minhas Receitas (Figma: Azul Royal, Azul Céu & Azul Petróleo) */
+  --bg-canvas: light-dark(#FFFFFF, #0B1320);
+  --bg-surface: light-dark(#FFFFFF, #111C2E);
+  --bg-tint: light-dark(#E8F2FB, #16253D);
+  --bg-metric: light-dark(rgba(190, 219, 244, 0.35), rgba(126, 191, 246, 0.12));
+  --bg-subtle: light-dark(#E8F2FB, #16253D);
 
-  --text-primary: light-dark(#1F1B18, #F5EFE6);
-  --text-secondary: light-dark(#635B52, #AFA59A);
+  --border-subtle: light-dark(#D6E6F5, #223654);
+  --border-photo: light-dark(#1A5A7B, #3C7899);
+  --border-on-hero: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.35));
 
-  --accent-primary: light-dark(#C4552D, #E06D44);
-  --accent-primary-hover: light-dark(#A94420, #C95B34);
-  --accent-secondary: light-dark(#3B5F7D, #6FA0C7);
-  --accent-timer: light-dark(#D9822B, #F0A04B);
-  --status-danger: light-dark(#B83B3B, #E05A5A);
+  --text-primary: light-dark(#093D59, #E8F2FB);
+  --text-secondary: light-dark(#3B6780, #9BB5C9);
+
+  --brand-primary: light-dark(#1545D4, #5B87FF);
+  --brand-primary-hover: light-dark(#1037B0, #7499FF);
+  --brand-nav: light-dark(#2F5AD9, #1A3485);
+  --brand-sky: light-dark(#7EBFF6, #2557A7);
+
+  --accent-timer: light-dark(#1545D4, #5B87FF);
+  --status-danger: light-dark(#C63636, #F06A6A);
+
+  --hero-gradient: linear-gradient(151.64deg, #7EBFF6 3.25%, #1545D4 103.25%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --hero-gradient: linear-gradient(151.64deg, #2557A7 3.25%, #0E2A7A 103.25%);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --hero-gradient: linear-gradient(151.64deg, #2557A7 3.25%, #0E2A7A 103.25%);
 }
 
 @theme inline {
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
+  --color-tint: var(--bg-tint);
+  --color-metric: var(--bg-metric);
   --color-subtle: var(--bg-subtle);
+
   --color-border-subtle: var(--border-subtle);
+  --color-border-photo: var(--border-photo);
+  --color-border-on-hero: var(--border-on-hero);
+
   --color-ink: var(--text-primary);
   --color-ink-muted: var(--text-secondary);
-  --color-terracotta: var(--accent-primary);
-  --color-terracotta-hover: var(--accent-primary-hover);
-  --color-slate-blue: var(--accent-secondary);
+
+  --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-primary-hover);
+  --color-brand-nav: var(--brand-nav);
+  --color-brand-sky: var(--brand-sky);
+
+  /* Aliases compatíveis durante a migração das telas */
+  --color-terracotta: var(--brand-primary);
+  --color-terracotta-hover: var(--brand-primary-hover);
+  --color-slate-blue: var(--text-primary);
   --color-amber-timer: var(--accent-timer);
   --color-danger: var(--status-danger);
 
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
 }
 
 html,
@@ -55,13 +87,17 @@ body {
   font-family: var(--font-display);
 }
 
+.bg-hero-gradient {
+  background-image: var(--hero-gradient);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
 /* Native <dialog> backdrop styling */
 dialog::backdrop {
-  background-color: rgba(23, 20, 18, 0.55);
+  background-color: rgba(9, 25, 48, 0.55);
   backdrop-filter: blur(3px);
 }
 
