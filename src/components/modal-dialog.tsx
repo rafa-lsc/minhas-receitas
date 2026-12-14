@@ -70,14 +70,14 @@ export function ModalDialog({
     >
       <div className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="font-display text-xl font-semibold text-ink">
+          <h2 id={titleId} className="text-xl font-bold tracking-tight text-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Fechar"
-            className="min-w-11 min-h-11 -mr-2 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 -mr-2 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-tint transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
           </button>

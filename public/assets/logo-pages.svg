@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="114" height="117" viewBox="0 0 114 117" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="pages">
+<path id="Vector" d="M7 0H107L114 7V117H7C2.33334 117 1.64001e-06 115 1.64001e-06 111V7C1.64001e-06 2.33333 2.33334 0 7 0Z" fill="#E8F2FB"/>
+<path id="Vector_2" d="M7 105H107L114 111V117H7C2.33334 117 1.64001e-06 115 1.64001e-06 111C1.64001e-06 107 2.33334 105 7 105Z" fill="white"/>
+<path id="Vector_3" d="M107 0L114 7V111L107 105V0Z" fill="#BEDBF4"/>
+<path id="Vector_4" d="M10 112H56M78 112H108" stroke-linecap="round" stroke="#BEDBF4"/>
+</g>
+</svg>

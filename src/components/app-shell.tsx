@@ -4,58 +4,80 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChefHat,
   BookOpen,
-  FolderHeart,
   User,
   Plus,
   FilePlus2,
   ClipboardPaste,
 } from "lucide-react";
 import { ModalDialog } from "@/components/modal-dialog";
+import { BrandLogo } from "@/components/brand-logo";
+import { TimerProvider } from "@/components/timer-provider";
+import {
+  NetworkStatusProvider,
+  useNetworkStatus,
+} from "@/components/network-status-provider";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Receitas", icon: BookOpen },
-  { href: "/livros", label: "Livros", icon: FolderHeart },
-  { href: "/perfil", label: "Perfil", icon: User },
+  {
+    href: "/",
+    label: "Receitas",
+    desktopIcon: ChefHat,
+    mobileSvg: "/icons/chef-toque.svg",
+  },
+  {
+    href: "/livros",
+    label: "Livros",
+    desktopIcon: BookOpen,
+    mobileSvg: "/icons/open-book.svg",
+  },
+  {
+    href: "/perfil",
+    label: "Perfil",
+    desktopIcon: User,
+    mobileSvg: "/icons/profile.svg",
+  },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { isOnline } = useNetworkStatus();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
 
-  const isEditorRoute =
-    pathname.startsWith("/receitas/nova") || pathname.endsWith("/editar");
+  const hideMobileFab = pathname.startsWith("/receitas/");
 
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:border-r md:border-border-subtle md:bg-surface md:sticky md:top-0 md:h-dvh p-5 justify-between">
+      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border-subtle md:bg-surface md:sticky md:top-0 md:h-dvh p-5 justify-between">
         <div className="space-y-8">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-terracotta text-white flex items-center justify-center shadow-2xs">
-              <BookOpen className="w-5 h-5" strokeWidth={1.75} />
-            </span>
-            <span className="font-display text-xl font-semibold tracking-tight">
+          <Link href="/" className="flex items-center gap-3 group">
+            <BrandLogo className="w-10 h-10 transition-transform group-hover:scale-105" />
+            <span className="font-bold text-lg tracking-tight text-ink">
               Minhas Receitas
             </span>
           </Link>
 
-          <nav aria-label="Navegação principal" className="space-y-1">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          <nav aria-label="Navegação principal" className="space-y-1.5">
+            {NAV_ITEMS.map(({ href, label, desktopIcon: Icon }) => {
               const active =
-                href === "/" ? pathname === "/" : pathname.startsWith(href);
+                href === "/"
+                  ? pathname === "/" || pathname.startsWith("/receitas/")
+                  : pathname.startsWith(href);
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
                     active
-                      ? "bg-terracotta/12 text-terracotta"
-                      : "text-ink-muted hover:text-ink hover:bg-subtle"
+                      ? "bg-tint text-brand font-semibold"
+                      : "text-ink-muted font-medium hover:text-ink hover:bg-tint/60"
                   }`}
                 >
-                  <Icon className="w-5 h-5" strokeWidth={1.75} />
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2 : 1.75} />
                   {label}
                 </Link>
               );
@@ -66,47 +88,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setCreateSheetOpen(true)}
-          className="w-full min-h-11 px-4 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+          disabled={!isOnline}
+          title={
+            isOnline
+              ? "Adicionar nova receita"
+              : "Criação indisponível no modo offline"
+          }
+          className="w-full min-h-11 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs disabled:opacity-45 disabled:cursor-not-allowed"
         >
-          <Plus className="w-5 h-5" strokeWidth={2} />
+          <Plus className="w-5 h-5" strokeWidth={2.25} />
           Nova receita
         </button>
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 pb-24 md:pb-10">{children}</div>
+      <div className="flex-1 min-w-0 pb-28 md:pb-10">{children}</div>
 
-      {/* Mobile Floating Action Button (+) */}
-      {!isEditorRoute && (
+      {/* Mobile Floating Action Button (+) — visível apenas online e nas telas de listagem */}
+      {!hideMobileFab && isOnline && (
         <button
           type="button"
           onClick={() => setCreateSheetOpen(true)}
           aria-label="Adicionar nova receita"
-          className="md:hidden fixed right-5 bottom-22 z-30 w-14 h-14 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white shadow-lg flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+          className="md:hidden fixed right-5 bottom-[104px] z-30 w-14 h-14 rounded-2xl bg-brand hover:bg-brand-hover text-white ring-2 ring-canvas shadow-lg shadow-brand/30 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
         >
           <Plus className="w-6 h-6" strokeWidth={2.25} />
         </button>
       )}
 
-      {/* Mobile Minimalist 3-item Bottom Bar */}
+      {/* Mobile Bottom Navigation Bar (Figma: #2F5AD9, cantos superiores arredondados, ícones brancos) */}
       <nav
         aria-label="Navegação inferior"
-        className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur-md border-t border-border-subtle px-4 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-brand-nav rounded-t-[8px] shadow-[0_-4px_20px_rgba(9,61,89,0.16)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3 max-w-md mx-auto">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        <div className="grid grid-cols-3 max-w-md mx-auto px-3 py-2.5">
+          {NAV_ITEMS.map(({ href, label, mobileSvg }) => {
             const active =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+              href === "/"
+                ? pathname === "/" || pathname.startsWith("/receitas/")
+                : pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
-                className={`min-h-16 flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
-                  active ? "text-terracotta" : "text-ink-muted"
+                aria-current={active ? "page" : undefined}
+                className={`min-h-[64px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
+                  active
+                    ? "bg-white/15 text-white opacity-100"
+                    : "text-white opacity-80 hover:opacity-100"
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.1 : 1.75} />
-                <span>{label}</span>
+                <span className="w-10 h-10 flex items-center justify-center">
+                  <img
+                    src={mobileSvg}
+                    alt=""
+                    aria-hidden="true"
+                    className="block max-w-none"
+                  />
+                </span>
+                <span className="text-[14px] leading-[20px] font-semibold tracking-normal text-white">
+                  {label}
+                </span>
               </Link>
             );
           })}
@@ -127,9 +169,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               setCreateSheetOpen(false);
               router.push("/receitas/nova?modo=colar");
             }}
-            className="w-full p-4 rounded-2xl border border-border-subtle bg-canvas hover:bg-subtle text-left flex items-start gap-3.5 transition-colors cursor-pointer"
+            className="w-full p-4 rounded-2xl border border-border-subtle bg-canvas hover:bg-tint/60 text-left flex items-start gap-3.5 transition-colors cursor-pointer"
           >
-            <span className="w-11 h-11 rounded-xl bg-terracotta/12 text-terracotta flex items-center justify-center shrink-0">
+            <span className="w-11 h-11 rounded-xl bg-tint text-brand flex items-center justify-center shrink-0">
               <ClipboardPaste className="w-5 h-5" strokeWidth={1.75} />
             </span>
             <div>
@@ -146,20 +188,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               setCreateSheetOpen(false);
               router.push("/receitas/nova");
             }}
-            className="w-full p-4 rounded-2xl border border-border-subtle bg-canvas hover:bg-subtle text-left flex items-start gap-3.5 transition-colors cursor-pointer"
+            className="w-full p-4 rounded-2xl border border-border-subtle bg-canvas hover:bg-tint/60 text-left flex items-start gap-3.5 transition-colors cursor-pointer"
           >
-            <span className="w-11 h-11 rounded-xl bg-slate-blue/12 text-slate-blue flex items-center justify-center shrink-0">
+            <span className="w-11 h-11 rounded-xl bg-tint text-ink flex items-center justify-center shrink-0">
               <FilePlus2 className="w-5 h-5" strokeWidth={1.75} />
             </span>
             <div>
               <p className="font-semibold text-sm text-ink">Criar do zero</p>
               <p className="text-xs text-ink-muted mt-0.5">
-                Formulário rápido com medidas estruturadas, foto de capa e tags.
+                Formulário rápido com medidas estruturadas, foto de capa, dificuldade e referências.
               </p>
             </div>
           </button>
         </div>
       </ModalDialog>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <NetworkStatusProvider>
+      <TimerProvider>
+        <AppShellInner>{children}</AppShellInner>
+      </TimerProvider>
+    </NetworkStatusProvider>
   );
 }
