@@ -26,7 +26,10 @@ export default async function EditRecipePage({
     title: recipe.title,
     description: recipe.description,
     servings: recipe.servings,
+    yield_unit: recipe.yield_unit || "porções",
     prep_time_min: recipe.prep_time_min,
+    difficulty: recipe.difficulty ?? null,
+    reference_urls: recipe.reference_urls ?? [],
     tags: recipe.tags ?? [],
     cover_image_path: recipe.cover_image_path,
     ingredients: [...(recipe.recipe_ingredients ?? [])].sort(

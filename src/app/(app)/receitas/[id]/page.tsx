@@ -25,12 +25,22 @@ export default async function RecipeDetailPage({
   }
 
   const typedRecipe = recipe as Recipe;
-  const isOwner = authData.user?.id === typedRecipe.owner_id;
+  const user = authData.user;
+  const isOwner = Boolean(user && user.id === typedRecipe.owner_id);
+
+  let canEdit = isOwner;
+  if (!canEdit && user) {
+    const { data: editAllowed } = await supabase.rpc("can_edit_recipe", {
+      p_recipe_id: id,
+      p_user_id: user.id,
+    });
+    canEdit = Boolean(editAllowed);
+  }
 
   return (
     <RecipeDetailView
       recipe={typedRecipe}
-      canEdit={isOwner}
+      canEdit={canEdit}
       isOwner={isOwner}
     />
   );

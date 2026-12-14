@@ -1,28 +1,48 @@
-import { FolderHeart } from "lucide-react";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  CookbooksListView,
+  type CookbookSummary,
+} from "@/components/cookbooks-list-view";
+import type { CookbookRole } from "@/types/database";
 
-export default function CookbooksPage() {
-  return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
-      <header>
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-          Livros Compartilhados
-        </h1>
-        <p className="text-xs sm:text-sm text-ink-muted">
-          Coleções colaborativas com família e amigos.
-        </p>
-      </header>
+export default async function CookbooksPage() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-      <section className="bg-surface border border-border-subtle rounded-3xl p-8 text-center space-y-3">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-slate-blue/12 text-slate-blue flex items-center justify-center">
-          <FolderHeart className="w-7 h-7" strokeWidth={1.75} />
-        </div>
-        <h2 className="font-display text-xl font-semibold text-ink">
-          Pronto para a Fase 3
-        </h2>
-        <p className="text-sm text-ink-muted max-w-md mx-auto">
-          As tabelas, permissões (Dono, Editor e Leitor) e convites por link já estão criados no banco de dados. Na Fase 3 ativaremos a interface completa de criação e convites de livros!
-        </p>
-      </section>
-    </div>
-  );
+  if (!user) {
+    return <CookbooksListView cookbooks={[]} />;
+  }
+
+  const { data: rows } = await supabase
+    .from("cookbooks")
+    .select(
+      "id, title, description, owner_id, cookbook_members(user_id, role), cookbook_recipes(recipe_id)"
+    )
+    .order("updated_at", { ascending: false });
+
+  const cookbooks: CookbookSummary[] = (rows ?? []).map((row) => {
+    const members =
+      (row.cookbook_members as Array<{ user_id: string; role: CookbookRole }>) ??
+      [];
+    const recipes =
+      (row.cookbook_recipes as Array<{ recipe_id: string }>) ?? [];
+    const myMembership = members.find((m) => m.user_id === user.id);
+    const myRole: CookbookRole =
+      row.owner_id === user.id
+        ? "owner"
+        : myMembership?.role ?? "viewer";
+
+    return {
+      id: row.id as string,
+      title: row.title as string,
+      description: (row.description as string) ?? "",
+      myRole,
+      recipeCount: recipes.length,
+      memberCount: members.length,
+    };
+  });
+
+  return <CookbooksListView cookbooks={cookbooks} />;
 }
