@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Mail, Lock, Sparkles, ArrowRight } from "lucide-react";
+import { Mail, Lock, Sparkles, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { BrandLogo } from "@/components/brand-logo";
 
 type AuthMode = "password" | "signup" | "magic";
 
@@ -91,11 +92,9 @@ export default function LoginPage() {
   return (
     <main className="min-h-dvh flex flex-col items-center justify-center px-5 py-10 bg-canvas">
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-terracotta text-white flex items-center justify-center shadow-sm">
-            <BookOpen className="w-7 h-7" strokeWidth={1.75} />
-          </div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
+        <div className="text-center space-y-2.5">
+          <BrandLogo className="mx-auto w-16 h-16 shadow-sm" />
+          <h1 className="text-3xl font-bold tracking-tight text-ink">
             Minhas Receitas
           </h1>
           <p className="text-sm text-ink-muted">
@@ -108,7 +107,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full min-h-12 px-4 rounded-xl border border-border-subtle bg-canvas hover:bg-subtle text-ink font-medium text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-12 px-4 rounded-xl border border-border-subtle bg-canvas hover:bg-tint text-ink font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -139,7 +138,7 @@ export default function LoginPage() {
             <div className="border-t border-border-subtle w-full" />
           </div>
 
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-subtle text-xs font-medium">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-tint text-xs font-semibold">
             {(
               [
                 ["password", "Entrar"],
@@ -156,7 +155,7 @@ export default function LoginPage() {
                 }}
                 className={`py-2 rounded-lg transition-colors cursor-pointer ${
                   mode === key
-                    ? "bg-surface text-ink shadow-2xs"
+                    ? "bg-surface text-brand shadow-2xs"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -175,7 +174,7 @@ export default function LoginPage() {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex: Rafael"
                   autoComplete="name"
-                  className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                  className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
                 />
               </label>
             )}
@@ -191,7 +190,7 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="voce@exemplo.com"
                   autoComplete="email"
-                  className="w-full min-h-11 pl-10 pr-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                  className="w-full min-h-11 pl-10 pr-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
                 />
               </div>
             </label>
@@ -209,7 +208,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Mínimo 6 caracteres"
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    className="w-full min-h-11 pl-10 pr-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    className="w-full min-h-11 pl-10 pr-3.5 rounded-xl border border-border-subtle bg-canvas text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
                   />
                 </div>
               </label>
@@ -220,7 +219,7 @@ export default function LoginPage() {
                 className={`text-xs rounded-xl px-3.5 py-2.5 ${
                   feedback.type === "error"
                     ? "bg-danger/10 text-danger"
-                    : "bg-slate-blue/10 text-slate-blue"
+                    : "bg-tint text-brand"
                 }`}
               >
                 {feedback.text}
@@ -230,7 +229,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-12 px-4 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full min-h-12 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
             >
               {mode === "magic" ? (
                 <>

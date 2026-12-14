@@ -283,7 +283,7 @@ export function RecipeEditor({
             onClick={() => setTab("paste")}
             className={`min-h-11 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               tab === "paste"
-                ? "bg-surface text-terracotta shadow-2xs"
+                ? "bg-surface text-brand shadow-2xs"
                 : "text-ink-muted hover:text-ink"
             }`}
           >
@@ -310,14 +310,14 @@ export function RecipeEditor({
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             placeholder={`Exemplo:\nBolo de Cenoura\nRende 8 porções\nTempo: 45 min\n\nIngredientes:\n- 3 cenouras médias\n- 1/2 xícara de óleo\n- 2 xícaras de farinha de trigo\n\nModo de preparo:\n1. Bata no liquidificador por 3 minutos.\n2. Asse em forno a 180°C por 40 min.`}
-            className="w-full p-3.5 rounded-xl border border-border-subtle bg-canvas text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+            className="w-full p-3.5 rounded-xl border border-border-subtle bg-canvas text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-brand/40"
           />
 
           <button
             type="button"
             onClick={handleParsePaste}
             disabled={!pasteText.trim()}
-            className="w-full min-h-12 px-5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full min-h-12 px-5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Sparkles className="w-4 h-4" />
             Estruturar receita e revisar
@@ -337,7 +337,7 @@ export function RecipeEditor({
                   />
                 ) : (
                   <>
-                    <ImagePlus className="w-6 h-6 text-terracotta" strokeWidth={1.75} />
+                    <ImagePlus className="w-6 h-6 text-brand" strokeWidth={1.75} />
                     <span className="text-xs font-medium text-center px-2">
                       {uploadingCover ? "Comprimindo..." : "Foto de capa (opcional)"}
                     </span>
@@ -361,7 +361,7 @@ export function RecipeEditor({
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="Ex: Risoto de Limão Siciliano"
-                    className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink font-display text-lg focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    className="w-full min-h-11 px-3.5 rounded-xl border border-border-subtle bg-canvas text-ink font-bold text-lg focus:outline-none focus:ring-2 focus:ring-brand/40"
                   />
                 </label>
 
@@ -596,13 +596,13 @@ export function RecipeEditor({
                   className="bg-canvas p-3 rounded-xl border border-border-subtle space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="w-6 h-6 rounded-full bg-terracotta/15 text-terracotta text-xs font-bold flex items-center justify-center tabular-nums">
+                    <span className="w-6 h-6 rounded-full bg-tint text-brand text-xs font-bold flex items-center justify-center tabular-nums">
                       {idx + 1}
                     </span>
 
                     <div className="flex items-center gap-2">
                       <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-                        <Clock className="w-3.5 h-3.5 text-amber-timer" />
+                        <Clock className="w-3.5 h-3.5 text-brand" />
                         <input
                           type="number"
                           min={0}
@@ -647,7 +647,7 @@ export function RecipeEditor({
                       next[idx] = { ...step, instruction: e.target.value };
                       setForm({ ...form, steps: next });
                     }}
-                    className="w-full p-2.5 rounded-lg border border-border-subtle bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    className="w-full p-2.5 rounded-lg border border-border-subtle bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/40"
                   />
                 </div>
               ))}
@@ -683,7 +683,7 @@ export function RecipeEditor({
           <button
             type="submit"
             disabled={saving || uploadingCover}
-            className="w-full min-h-12 px-5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
+            className="w-full min-h-12 px-5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
           >
             <Save className="w-4 h-4" />
             {saving ? "Salvando..." : "Salvar receita"}

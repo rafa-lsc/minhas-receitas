@@ -70,8 +70,8 @@ export function ThemeSelector() {
       sub: systemDark ? "Atual: escuro" : "Atual: claro",
       icon: Monitor,
     },
-    { value: "light", label: "Claro", sub: "Papel quente", icon: Sun },
-    { value: "dark", label: "Escuro", sub: "Espresso", icon: Moon },
+    { value: "light", label: "Claro", sub: "Azul & branco", icon: Sun },
+    { value: "dark", label: "Escuro", sub: "Azul noturno", icon: Moon },
   ];
 
   return (
@@ -87,12 +87,12 @@ export function ThemeSelector() {
             onClick={() => selectTheme(value)}
             className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col gap-1.5 ${
               active
-                ? "border-terracotta bg-terracotta/10 text-ink"
-                : "border-border-subtle bg-canvas text-ink-muted hover:text-ink hover:bg-subtle"
+                ? "border-brand bg-tint text-ink"
+                : "border-border-subtle bg-canvas text-ink-muted hover:text-ink hover:bg-tint/60"
             }`}
           >
             <Icon
-              className={`w-4 h-4 ${active ? "text-terracotta" : "text-ink-muted"}`}
+              className={`w-4 h-4 ${active ? "text-brand" : "text-ink-muted"}`}
               strokeWidth={1.75}
             />
             <span className="text-sm font-semibold text-ink">{label}</span>

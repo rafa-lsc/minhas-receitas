@@ -63,12 +63,6 @@
   --color-brand-hover: var(--brand-primary-hover);
   --color-brand-nav: var(--brand-nav);
   --color-brand-sky: var(--brand-sky);
-
-  /* Aliases compatíveis durante a migração das telas */
-  --color-terracotta: var(--brand-primary);
-  --color-terracotta-hover: var(--brand-primary-hover);
-  --color-slate-blue: var(--text-primary);
-  --color-amber-timer: var(--accent-timer);
   --color-danger: var(--status-danger);
 
   --font-display: var(--font-inter), system-ui, -apple-system, sans-serif;
