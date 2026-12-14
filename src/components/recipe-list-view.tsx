@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
   Search,
   LayoutList,
@@ -19,11 +20,11 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useNetworkStatus } from "@/components/network-status-provider";
 import {
   getCachedRecipes,
-  saveRecipesToCache,
 } from "@/lib/offline/recipe-cache";
+import { recipesQueryOptions } from "@/lib/queries/app-queries";
 
 interface RecipeListViewProps {
-  recipes: Recipe[];
+  initialRecipes?: Recipe[];
 }
 
 function formatYieldShort(servings: number, yieldUnit?: string | null): string {
@@ -37,24 +38,28 @@ function formatYieldShort(servings: number, yieldUnit?: string | null): string {
   return `${servings} ${unit}`;
 }
 
-export function RecipeListView({ recipes }: RecipeListViewProps) {
+export function RecipeListView({ initialRecipes }: RecipeListViewProps = {}) {
   const { isOnline } = useNetworkStatus();
+  const { data: recipes, isPending } = useQuery({
+    ...recipesQueryOptions(),
+    initialData: initialRecipes,
+  });
   const [cachedFallback, setCachedFallback] = useState<Recipe[]>([]);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   useEffect(() => {
-    if (recipes.length > 0) {
-      void saveRecipesToCache(recipes);
-    } else if (!isOnline) {
+    if ((!recipes || recipes.length === 0) && !isOnline) {
       void getCachedRecipes().then((rows) => {
         if (rows.length > 0) setCachedFallback(rows);
       });
     }
   }, [recipes, isOnline]);
 
-  const effectiveRecipes = recipes.length > 0 ? recipes : cachedFallback;
+  const effectiveRecipes =
+    recipes && recipes.length > 0 ? recipes : cachedFallback;
+  const showSkeleton = isPending && recipes === undefined && cachedFallback.length === 0;
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -94,8 +99,14 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
                 Minhas Receitas
               </h1>
               <p className="text-xs sm:text-sm text-white/85 tabular-nums">
-                {effectiveRecipes.length}{" "}
-                {effectiveRecipes.length === 1 ? "receita salva" : "receitas salvas"}
+                {showSkeleton ? (
+                  "Carregando receitas..."
+                ) : (
+                  <>
+                    {effectiveRecipes.length}{" "}
+                    {effectiveRecipes.length === 1 ? "receita salva" : "receitas salvas"}
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -189,8 +200,27 @@ export function RecipeListView({ recipes }: RecipeListViewProps) {
           </div>
         )}
 
-        {/* Empty State */}
-        {effectiveRecipes.length === 0 ? (
+        {/* Loading Skeleton (apenas na primeira carga sem cache) */}
+        {showSkeleton ? (
+          <ul className="space-y-3" aria-busy="true" aria-label="Carregando receitas">
+            {[0, 1, 2, 3].map((item) => (
+              <li
+                key={item}
+                className="flex items-center gap-3.5 p-3 rounded-2xl bg-surface border border-border-subtle"
+              >
+                <div className="w-[74px] h-[74px] rounded-xl bg-tint animate-pulse shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-5 w-2/3 rounded-lg bg-tint animate-pulse" />
+                  <div className="h-3.5 w-1/2 rounded-lg bg-tint/70 animate-pulse" />
+                  <div className="flex gap-1.5">
+                    <div className="h-4 w-14 rounded-full bg-tint/70 animate-pulse" />
+                    <div className="h-4 w-16 rounded-full bg-tint/70 animate-pulse" />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : effectiveRecipes.length === 0 ? (
           <section className="bg-surface border border-border-subtle rounded-3xl p-8 text-center space-y-5 mt-2">
             <BrandLogo className="w-16 h-16 mx-auto" />
             <div className="space-y-1.5 max-w-sm mx-auto">

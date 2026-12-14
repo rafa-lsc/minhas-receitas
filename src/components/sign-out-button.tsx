@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { clearPersistedQueryCache } from "@/components/query-provider";
 
 export function SignOutButton() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   async function handleSignOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
+    clearPersistedQueryCache(queryClient);
     router.push("/login");
     router.refresh();
   }

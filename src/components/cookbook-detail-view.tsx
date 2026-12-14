@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { nanoid } from "nanoid";
 import {
   ChevronLeft,
@@ -30,6 +31,7 @@ import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
 import { ModalDialog } from "@/components/modal-dialog";
 import { useNetworkStatus } from "@/components/network-status-provider";
 import { formatYieldText } from "@/lib/share/format-whatsapp";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface CookbookDetailViewProps {
   cookbook: Cookbook;
@@ -57,6 +59,7 @@ export function CookbookDetailView({
   initialInvites,
 }: CookbookDetailViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isOnline } = useNetworkStatus();
 
   const [activeTab, setActiveTab] = useState<"recipes" | "members">("recipes");
@@ -122,6 +125,7 @@ export function CookbookDetailView({
           ...prev,
         ]);
       }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.refresh();
     } catch {
       setFeedback("Não foi possível adicionar a receita ao livro.");
@@ -144,6 +148,7 @@ export function CookbookDetailView({
 
     if (!error) {
       setRecipes((prev) => prev.filter((r) => r.id !== recipeId));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.refresh();
     } else {
       setFeedback("Não foi possível remover a receita.");
@@ -221,6 +226,7 @@ export function CookbookDetailView({
 
     if (!error) {
       setMembers((prev) => prev.filter((m) => m.user_id !== userId));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
     }
   }
 
@@ -235,6 +241,7 @@ export function CookbookDetailView({
       .eq("user_id", currentUserId);
 
     if (!error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push("/livros");
       router.refresh();
     }
@@ -256,6 +263,7 @@ export function CookbookDetailView({
       .eq("id", cookbook.id);
 
     if (!error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push("/livros");
       router.refresh();
     }
