@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
   MoreVertical,
@@ -35,6 +36,7 @@ import {
   normalizeUnitKey,
 } from "@/lib/kitchen/measures";
 import { saveRecipeDetailToCache } from "@/lib/offline/recipe-cache";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface RecipeDetailViewProps {
   recipe: Recipe;
@@ -122,6 +124,7 @@ export function RecipeDetailView({
   backHref = "/",
 }: RecipeDetailViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { startTimer } = useTimers();
   const { isOnline } = useNetworkStatus();
 
@@ -240,6 +243,8 @@ export function RecipeDetailView({
       .delete()
       .eq("id", recipe.id);
     if (!error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push("/");
       router.refresh();
     } else {

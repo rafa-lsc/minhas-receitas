@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ClipboardPaste,
@@ -20,6 +21,7 @@ import { parseFreeTextRecipe } from "@/lib/parser/recipe-parser";
 import { compressImageToWebP } from "@/lib/image/compress-webp";
 import { createClient, getCoverPublicUrl } from "@/lib/supabase/client";
 import { useNetworkStatus } from "@/components/network-status-provider";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface RecipeEditorProps {
   mode: "create" | "edit";
@@ -64,6 +66,7 @@ export function RecipeEditor({
   initialData,
 }: RecipeEditorProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isOnline } = useNetworkStatus();
   const [tab, setTab] = useState<"manual" | "paste">(initialMode);
   const [pasteText, setPasteText] = useState("");
@@ -235,6 +238,7 @@ export function RecipeEditor({
         if (stepErr) throw stepErr;
       }
 
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes() });
       router.push(`/receitas/${targetRecipeId}`);
       router.refresh();
     } catch (err) {

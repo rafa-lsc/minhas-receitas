@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  createServerSupabaseClient,
+  getServerUserId,
+} from "@/lib/supabase/server";
 import { RecipeDetailView } from "@/components/recipe-detail-view";
 import type { Recipe } from "@/types/database";
 
@@ -11,8 +14,8 @@ export default async function RecipeDetailPage({
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const [{ data: authData }, { data: recipe }] = await Promise.all([
-    supabase.auth.getUser(),
+  const [userId, { data: recipe }] = await Promise.all([
+    getServerUserId(supabase),
     supabase
       .from("recipes")
       .select("*, recipe_ingredients(*), recipe_steps(*)")
@@ -25,14 +28,13 @@ export default async function RecipeDetailPage({
   }
 
   const typedRecipe = recipe as Recipe;
-  const user = authData.user;
-  const isOwner = Boolean(user && user.id === typedRecipe.owner_id);
+  const isOwner = Boolean(userId && userId === typedRecipe.owner_id);
 
   let canEdit = isOwner;
-  if (!canEdit && user) {
+  if (!canEdit && userId) {
     const { data: editAllowed } = await supabase.rpc("can_edit_recipe", {
       p_recipe_id: id,
-      p_user_id: user.id,
+      p_user_id: userId,
     });
     canEdit = Boolean(editAllowed);
   }

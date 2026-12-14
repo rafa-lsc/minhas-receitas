@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkPlus, LogIn, Sparkles } from "lucide-react";
 import type { SharedRecipe } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
@@ -10,6 +11,7 @@ import { TimerProvider } from "@/components/timer-provider";
 import { NetworkStatusProvider } from "@/components/network-status-provider";
 import { RecipeDetailView } from "@/components/recipe-detail-view";
 import { BrandLogo } from "@/components/brand-logo";
+import { queryKeys } from "@/lib/queries/app-queries";
 
 interface SharedRecipeViewProps {
   recipe: SharedRecipe;
@@ -25,6 +27,7 @@ export function SharedRecipeView({
   isOwner,
 }: SharedRecipeViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [cloning, setCloning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +43,7 @@ export function SharedRecipeView({
       if (rpcError || !newId) {
         throw rpcError ?? new Error("Não foi possível salvar a receita.");
       }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes() });
       router.push(`/receitas/${newId}`);
       router.refresh();
     } catch (err) {

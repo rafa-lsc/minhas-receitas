@@ -3,20 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Plus, Users, Utensils, Crown, Pencil, Eye } from "lucide-react";
 import type { CookbookRole } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { ModalDialog } from "@/components/modal-dialog";
 import { useNetworkStatus } from "@/components/network-status-provider";
+import {
+  cookbooksQueryOptions,
+  queryKeys,
+  type CookbookSummary,
+} from "@/lib/queries/app-queries";
 
-export interface CookbookSummary {
-  id: string;
-  title: string;
-  description: string;
-  myRole: CookbookRole;
-  recipeCount: number;
-  memberCount: number;
-}
+export type { CookbookSummary };
 
 const ROLE_BADGE: Record<
   CookbookRole,
@@ -28,12 +27,19 @@ const ROLE_BADGE: Record<
 };
 
 export function CookbooksListView({
-  cookbooks,
+  initialCookbooks,
 }: {
-  cookbooks: CookbookSummary[];
-}) {
+  initialCookbooks?: CookbookSummary[];
+} = {}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isOnline } = useNetworkStatus();
+  const { data: cookbooksData, isPending } = useQuery({
+    ...cookbooksQueryOptions(),
+    initialData: initialCookbooks,
+  });
+  const cookbooks = cookbooksData ?? [];
+  const showSkeleton = isPending && cookbooksData === undefined;
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -70,6 +76,7 @@ export function CookbooksListView({
       setCreateOpen(false);
       setTitle("");
       setDescription("");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookbooks() });
       router.push(`/livros/${data.id}`);
       router.refresh();
     } catch (err) {
@@ -104,7 +111,33 @@ export function CookbooksListView({
       </header>
 
       <div className="px-5 md:px-0">
-        {cookbooks.length === 0 ? (
+        {showSkeleton ? (
+          <ul
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+            aria-busy="true"
+            aria-label="Carregando livros"
+          >
+            {[0, 1, 2, 3].map((item) => (
+              <li
+                key={item}
+                className="rounded-2xl bg-surface border border-border-subtle p-5 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-11 h-11 rounded-xl bg-tint animate-pulse" />
+                  <div className="w-16 h-6 rounded-full bg-tint animate-pulse" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-5 w-2/3 rounded-lg bg-tint animate-pulse" />
+                  <div className="h-3.5 w-full rounded-lg bg-tint/70 animate-pulse" />
+                </div>
+                <div className="flex gap-4 pt-1">
+                  <div className="h-3.5 w-20 rounded-lg bg-tint/70 animate-pulse" />
+                  <div className="h-3.5 w-20 rounded-lg bg-tint/70 animate-pulse" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : cookbooks.length === 0 ? (
           <section className="bg-surface border border-border-subtle rounded-3xl p-8 text-center space-y-4">
             <div className="mx-auto w-14 h-14 rounded-2xl bg-tint text-brand flex items-center justify-center">
               <BookOpen className="w-7 h-7" strokeWidth={1.75} />
